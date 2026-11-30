@@ -10,7 +10,7 @@
 4. 右侧规则开关：
    - **Allow economy / sweep**：允许经济扫拨。
    - **Allow mid-phrase slant change**：允许中途换 slant（2-way pickslanting）。
-   - **Boundary strokes / 首尾拨弦**：默认不管，或固定 4 种首/尾拨弦组合（`D→D`、`D→U`、`U→D`、`U→U`），方便和前后乐句拼接。和音符数/交替拨弦冲突时会提示无解。
+   - **First note / 首音**、**Last note / 尾音**：各自可选“默认（不管）”或 4 个完整状态（`D·DWPS`、`D·UWPS`、`U·DWPS`、`U·UWPS`），用来固定首/尾的拨弦方向和 slant，方便和前后乐句拼接。和音符数/交替拨弦冲突时会提示无解。
 5. 右上角两个按钮：
    - **EN / 中文**：切换界面语言。
    - **☀ / ☾**：切换白天 / 夜晚模式。

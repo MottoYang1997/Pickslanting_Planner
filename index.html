@@ -214,16 +214,26 @@
     </div>
     <div class="boundary">
       <div class="boundary-row">
-        <span data-i18n="boundary">Boundary strokes</span>
-        <select id="boundary">
+        <span data-i18n="firstNote">First note</span>
+        <select id="firstState">
           <option value="any" data-i18n="anyState">Default (any)</option>
-          <option value="DD">D → D</option>
-          <option value="DU">D → U</option>
-          <option value="UD">U → D</option>
-          <option value="UU">U → U</option>
+          <option value="D|DWPS">D · DWPS</option>
+          <option value="D|UWPS">D · UWPS</option>
+          <option value="U|DWPS">U · DWPS</option>
+          <option value="U|UWPS">U · UWPS</option>
         </select>
       </div>
-      <div class="muted small boundary-hint" data-i18n="boundaryHint">Pin the first and last stroke to chain phrases.</div>
+      <div class="boundary-row">
+        <span data-i18n="lastNote">Last note</span>
+        <select id="lastState">
+          <option value="any" data-i18n="anyState">Default (any)</option>
+          <option value="D|DWPS">D · DWPS</option>
+          <option value="D|UWPS">D · UWPS</option>
+          <option value="U|DWPS">U · DWPS</option>
+          <option value="U|UWPS">U · UWPS</option>
+        </select>
+      </div>
+      <div class="muted small boundary-hint" data-i18n="boundaryHint">Pin the first and last state to chain phrases.</div>
     </div>
     <div id="summary" class="summary"></div>
   </section>
@@ -276,9 +286,10 @@ const I18N = {
     slantChange: 'Allow mid-phrase slant change',
     objective: 'Objective',
     objectiveValue: 'min hops → min slant changes',
-    boundary: 'Boundary strokes',
+    firstNote: 'First note',
+    lastNote: 'Last note',
     anyState: 'Default (any)',
-    boundaryHint: 'Pin the first and last stroke to chain phrases.',
+    boundaryHint: 'Pin the first and last state to chain phrases.',
     plan: 'Plan',
     statesTitle: 'Pick states — end-on view',
     statesSub: 'Looking from fret 1 toward 12; the view plane is perpendicular to the strings.',
@@ -331,9 +342,10 @@ const I18N = {
     slantChange: '允许中途换拨片倾斜（slant）',
     objective: '目标',
     objectiveValue: '先最少跳弦 → 再最少换 slant',
-    boundary: '首尾拨弦',
+    firstNote: '首音',
+    lastNote: '尾音',
     anyState: '默认（不管）',
-    boundaryHint: '固定首尾拨弦，方便和别的乐句拼接。',
+    boundaryHint: '固定首/尾状态，方便和别的乐句拼接。',
     plan: '方案',
     statesTitle: '拨片状态 —— 沿弦视角',
     statesSub: '从 1 品往 12 品看；视平面与琴弦垂直。',
@@ -410,9 +422,8 @@ const zoneOf = (stroke, slant) => (stroke === ESCAPE[slant] ? 'ABOVE' : 'BELOW')
 function solve(list, settings = {}) {
   const allowEconomy     = settings.allowEconomy !== false;
   const allowSlantChange = settings.allowSlantChange !== false;
-  const boundary         = settings.boundary || 'any';
-  const firstStroke      = boundary === 'any' ? null : boundary[0];
-  const lastStroke       = boundary === 'any' ? null : boundary[1];
+  const firstState = settings.firstState || 'any';
+  const lastState  = settings.lastState || 'any';
 
   const N = list.length;
   if (!N) return null;
@@ -437,7 +448,7 @@ function solve(list, settings = {}) {
     // The first note is always picked.
     if (i === 0) {
       for (const s of S) for (const p of P) {
-        if (firstStroke && s !== firstStroke) continue;
+        if (firstState !== 'any' && firstState !== (s + '|' + p)) continue;
         cur[s + '|' + p] = {
           hops: 0, slants: 0,
           bias: (s === 'U' ? 1 : 0) + (p === 'UWPS' ? 1 : 0),
@@ -545,7 +556,7 @@ function solve(list, settings = {}) {
 
   let bestCell = null, bestKey = null;
   for (const s of S) for (const p of P) {
-    if (lastStroke && s !== lastStroke) continue;
+    if (lastState !== 'any' && lastState !== (s + '|' + p)) continue;
     const k = s + '|' + p;
     const cell = dp[N - 1][k];
     if (cell && better(cell, bestCell)) { bestCell = cell; bestKey = k; }
@@ -918,7 +929,8 @@ function refresh() {
   const result = solve(notes, {
     allowEconomy: $('economy').checked,
     allowSlantChange: $('slantChange').checked,
-    boundary: $('boundary').value,
+    firstState: $('firstState').value,
+    lastState: $('lastState').value,
   });
 
   if (!result) {
@@ -971,7 +983,8 @@ $('ex-desc').addEventListener('click', () => loadExample('desc'));
 $('clear').addEventListener('click', () => { notes = []; refresh(); });
 $('economy').addEventListener('change', refresh);
 $('slantChange').addEventListener('change', refresh);
-$('boundary').addEventListener('change', refresh);
+$('firstState').addEventListener('change', refresh);
+$('lastState').addEventListener('change', refresh);
 $('theme').addEventListener('click', () => {
   theme = theme === 'dark' ? 'light' : 'dark';
   store.set('pp-theme', theme);
