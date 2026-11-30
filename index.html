@@ -221,7 +221,7 @@
     <h2 data-i18n="statesTitle">Pick states — end-on view</h2>
     <p class="muted small states-sub" data-i18n="statesSub">Looking from fret 1 toward 12; the view plane is perpendicular to the strings.</p>
     <div id="states" class="states"></div>
-    <p class="muted small states-foot" data-i18n="statesFoot">1st string at top, 6th at bottom (same as the tab). D moves toward the 1st (up the page); U toward the 6th (down the page).</p>
+    <p class="muted small states-foot" data-i18n="statesFoot">Strings run left (1st) to right (6th); up = escape, down = trapped. The flattened pick is the edge-on face, rotated to stay perpendicular to the stroke.</p>
   </section>
 </main>
 
@@ -261,7 +261,7 @@ const I18N = {
     plan: 'Plan',
     statesTitle: 'Pick states — end-on view',
     statesSub: 'Looking from fret 1 toward 12; the view plane is perpendicular to the strings.',
-    statesFoot: '1st string at top, 6th at bottom (same as the tab). D moves toward the 1st (up the page); U toward the 6th (down the page).',
+    statesFoot: 'Strings run left (1st) to right (6th); up = escape, down = trapped. The flattened pick is the edge-on face, rotated to stay perpendicular to the stroke.',
     stateEscape: 'escapes → free string change',
     stateTrapped: 'trapped → needs a hop',
     zoneTrap: 'trapped',
@@ -313,7 +313,7 @@ const I18N = {
     plan: '方案',
     statesTitle: '拨片状态 —— 沿弦视角',
     statesSub: '从 1 品往 12 品看；视平面与琴弦垂直。',
-    statesFoot: '1 弦在上、6 弦在下（和谱子一致）。D 朝 1 弦（页面上方）；U 朝 6 弦（页面下方）。',
+    statesFoot: '弦从左到右是 1→6；上方 escape、下方 trapped。压扁的拨片是侧面看到的拨片，旋转到与运动方向垂直。',
     stateEscape: 'escape → 换弦免费',
     stateTrapped: 'trapped → 需要 hop',
     zoneTrap: 'trapped',
@@ -801,19 +801,34 @@ function pickSVG(slant, w = 12, h = 15) {
   return `<svg width="${w}" height="${h}" viewBox="-12 -14 24 28" style="vertical-align:-2px"><g transform="rotate(${rot})"><path d="M0 -12 C6.5 -12 10.5 -6.5 10.5 0.5 L0 15.5 L-10.5 0.5 C-10.5 -6.5 -6.5 -12 0 -12Z" fill="${color}"/></g></svg>`;
 }
 
+function flatPick(cx, cy, slant) {
+  const P = PALETTE[theme];
+  const color = slant === 'DWPS' ? P.dwps : P.uwps;
+  const angle = slant === 'DWPS' ? 45 : -45;
+  const tipSign = slant === 'DWPS' ? 1 : -1;
+  return `<g transform="translate(${cx} ${cy}) rotate(${angle}) scale(${tipSign} 1)">
+    <path d="M-20 0 C-20 -4 -13 -4 -7 -4 L13 -2.8 L20 0 L13 2.8 L-7 4 C-13 4 -20 4 -20 0 Z"
+      fill="${color}" stroke="rgba(0,0,0,.4)" stroke-width="1"/>
+    <circle cx="18" cy="0" r="1.6" fill="rgba(0,0,0,.35)"/>
+  </g>`;
+}
+
 function stateDiagram(slant, stroke) {
   const P = PALETTE[theme];
-  const W = 220, H = 156, cx = 110;
-  const ys = [28, 50, 72, 94, 116, 138];
-  const y0 = ys[3];
+  const W = 220, H = 156;
+  const yStr = 78;
+  const xs = [30, 62, 94, 126, 158, 190];
+  const cx = xs[2];
   const dirs = {
-    'DWPS|D': [-1, -1], 'DWPS|U': [1, 1],
-    'UWPS|D': [1, -1], 'UWPS|U': [-1, 1],
+    'DWPS|D': [-1,  1],   // toward 1st (left), trapped (down)
+    'DWPS|U': [ 1, -1],   // toward 6th (right), escape (up)
+    'UWPS|D': [-1, -1],   // toward 1st (left), escape (up)
+    'UWPS|U': [ 1,  1],   // toward 6th (right), trapped (down)
   };
   const [dx, dy] = dirs[slant + '|' + stroke];
-  const escape = dx > 0;
+  const escape = dy < 0;
   const color = escape ? P.escape : P.hop;
-  const ex = cx + dx * 52, ey = y0 + dy * 34;
+  const ex = cx + dx * 52, ey = yStr + dy * 52;
   const id = `ah-${slant}-${stroke}`;
   const tintTrap = theme === 'dark' ? 'rgba(248,113,113,.07)' : 'rgba(220,38,38,.05)';
   const tintEsc  = theme === 'dark' ? 'rgba(74,222,128,.08)' : 'rgba(22,163,74,.06)';
@@ -821,17 +836,17 @@ function stateDiagram(slant, stroke) {
   const p = [];
   p.push(`<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg">`);
   p.push(`<defs><marker id="${id}" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 Z" fill="${color}"/></marker></defs>`);
-  p.push(`<rect x="0" y="0" width="${W / 2}" height="${H}" fill="${tintTrap}"/>`);
-  p.push(`<rect x="${W / 2}" y="0" width="${W / 2}" height="${H}" fill="${tintEsc}"/>`);
-  p.push(`<text x="${W * 0.25}" y="13" text-anchor="middle" fill="${P.trapped}" font-size="8">${t('zoneTrap')}</text>`);
-  p.push(`<text x="${W * 0.75}" y="13" text-anchor="middle" fill="${P.escape}" font-size="8">${t('zoneEscape')}</text>`);
-  p.push(`<line x1="${cx}" y1="18" x2="${cx}" y2="${H - 6}" stroke="${P.stringLine}" stroke-dasharray="2 3"/>`);
-  ys.forEach((y, i) => {
-    p.push(`<circle cx="${cx}" cy="${y}" r="2.2" fill="${P.stringLabel}" opacity=".65"/>`);
-    p.push(`<text x="${cx - 9}" y="${y + 3}" text-anchor="end" fill="${P.stringLabel}" font-size="8">${i + 1}</text>`);
+  p.push(`<rect x="0" y="0" width="${W}" height="${yStr}" fill="${tintEsc}"/>`);
+  p.push(`<rect x="0" y="${yStr}" width="${W}" height="${H - yStr}" fill="${tintTrap}"/>`);
+  p.push(`<text x="10" y="14" fill="${P.escape}" font-size="8">${t('zoneEscape')}</text>`);
+  p.push(`<text x="10" y="${H - 6}" fill="${P.hop}" font-size="8">${t('zoneTrap')}</text>`);
+  p.push(`<line x1="14" y1="${yStr}" x2="${W - 10}" y2="${yStr}" stroke="${P.stringLine}" stroke-dasharray="2 3"/>`);
+  xs.forEach((x, i) => {
+    p.push(`<circle cx="${x}" cy="${yStr}" r="2.4" fill="${P.stringLabel}" opacity=".7"/>`);
+    p.push(`<text x="${x}" y="${yStr + 14}" text-anchor="middle" fill="${P.stringLabel}" font-size="8">${i + 1}</text>`);
   });
-  p.push(`<line x1="${cx}" y1="${y0}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="2" marker-end="url(#${id})"/>`);
-  p.push(pickIcon(cx, y0, slant, 0.65));
+  p.push(`<line x1="${cx}" y1="${yStr}" x2="${ex}" y2="${ey}" stroke="${color}" stroke-width="2" marker-end="url(#${id})"/>`);
+  p.push(flatPick(cx, yStr, slant));
   p.push('</svg>');
   return p.join('');
 }
