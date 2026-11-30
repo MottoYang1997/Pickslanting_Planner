@@ -53,3 +53,9 @@
 ## 开发
 
 改 `index.html` 即可。求解器在 `/* ===== SOLVER START ===== */` 和 `/* ===== SOLVER END ===== */` 之间，是纯函数，可以单独抽出来做单测。
+
+## License
+
+GPL-2.0-or-later. See [`LICENSE`](LICENSE).
+
+Copyright (C) 2026 Motto Yang.
