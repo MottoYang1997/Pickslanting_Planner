@@ -214,7 +214,7 @@
       <li data-i18n-html="how3">A string change is <b>free</b> if it happens right after an escape stroke.</li>
       <li data-i18n-html="how4"><b>Economy:</b> a same-direction change to an <b>adjacent</b> string in the sweep direction is a free sweep. Skipping strings keeps the pick trapped → hop.</li>
       <li data-i18n-html="how5"><b>Trapped</b> string change = one <b>hop</b>.</li>
-      <li data-i18n-html="how6"><b>Legato</b> notes consume no pick stroke and can bridge string changes for free.</li>
+      <li data-i18n-html="how6"><b>Legato</b> notes consume no pick stroke; but a trapped pick resting on the legato string mutes it, so cross-string legato needs a hop unless the pick is escaped.</li>
       <li data-i18n-html="how7">Objective: minimize hops → then slant changes → then skipped strings.</li>
       <li data-i18n-html="how8"><b>Not modelled:</b> double escape (DBX), zero-degree pickslant, string-hopping itself. This is a single-escape approximation.</li>
     </ul>
@@ -260,13 +260,14 @@ const I18N = {
     how3: 'A string change is <b>free</b> if it happens right after an escape stroke.',
     how4: '<b>Economy:</b> a same-direction change to an <b>adjacent</b> string in the sweep direction is a free sweep. Skipping strings keeps the pick trapped → hop.',
     how5: '<b>Trapped</b> string change = one <b>hop</b>.',
-    how6: '<b>Legato</b> notes consume no pick stroke and can bridge string changes for free.',
+    how6: '<b>Legato</b> notes consume no pick stroke; but a trapped pick resting on the legato string mutes it, so cross-string legato needs a hop unless the pick is escaped.',
     how7: 'Objective: minimize hops → then slant changes → then skipped strings.',
     how8: '<b>Not modelled:</b> double escape (DBX), zero-degree pickslant, string-hopping itself. This is a single-escape approximation.',
     themeTitle: 'Toggle light/dark',
     langTitle: 'Switch language',
     svgLegato: 'legato', svgHop: 'hop', svgSweep: 'sweep',
     hopAt: (list, n) => `Hop at note${n > 1 ? 's' : ''} ${list}. Try a slant change, legato, or a sweep.`,
+    legatoHopAt: (list) => `Legato at note ${list} needs a hop first — the pick is muting that string.`,
   },
   zh: {
     title: '拨片规划器',
@@ -304,13 +305,14 @@ const I18N = {
     how3: '换弦如果紧跟在 escape stroke 之后，就<b>免费</b>。',
     how4: '<b>经济扫拨：</b>只有同方向、<b>相邻</b>弦的换弦才是免费 sweep；跨弦会 trap → 算 hop。',
     how5: '<b>Trapped</b> 换弦 = 一次<b>跳弦</b>。',
-    how6: '<b>Legato</b> 不消耗拨弦，还能免费跨弦。',
+    how6: '<b>Legato</b> 不消耗拨弦；但 trapped 的拨片若正靠在该弦上会把弦制音，所以跨弦 legato 需要先 hop（拨片已 escape 除外）。',
     how7: '目标：先最少跳弦 → 再最少换 slant → 再最少跨弦。',
     how8: '<b>不建模：</b>double escape（DBX）、零度倾斜、string hopping 本身。这是单逃逸近似。',
     themeTitle: '切换白天/夜晚',
     langTitle: '切换语言',
     svgLegato: '连音', svgHop: '跳弦', svgSweep: '扫拨',
     hopAt: (list) => `第 ${list} 音需要跳弦。可以试试换 slant、legato 或扫拨。`,
+    legatoHopAt: (list) => `第 ${list} 音的 legato 需要先 hop —— 拨片正挡住该弦。`,
   },
 };
 
@@ -348,19 +350,16 @@ const ESCAPE = { DWPS: 'U', UWPS: 'D' };
 const zoneOf = (stroke, slant) => (stroke === ESCAPE[slant] ? 'ABOVE' : 'BELOW');
 
 function solve(list, settings = {}) {
-  const allowEconomy   = settings.allowEconomy   !== false;
+  const allowEconomy     = settings.allowEconomy !== false;
   const allowSlantChange = settings.allowSlantChange !== false;
 
-  // Legato notes do not consume a pick stroke; only picked notes form pick transitions.
-  const picked = [];
-  list.forEach((n, idx) => { if (idx === 0 || !n.legato) picked.push({ string: n.string, idx }); });
-  if (!picked.length) return null;
+  const N = list.length;
+  if (!N) return null;
 
   const S = ['D', 'U'], P = ['DWPS', 'UWPS'];
-  const N = picked.length;
   const dp = [];
 
-  // Lexicographic: fewer hops, then fewer slant changes, then fewer skipped strings, then start bias.
+  // Lexicographic: fewer hops -> fewer slant changes -> start bias.
   const better = (a, b) => {
     if (!b) return true;
     if (a.hops   !== b.hops)   return a.hops   < b.hops;
@@ -368,23 +367,71 @@ function solve(list, settings = {}) {
     return a.bias < b.bias;
   };
 
-  for (let i = 0; i < N; i++) {
-    const cur = {};
-    for (const s of S) for (const p of P) {
-      const key = s + '|' + p;
+  let lastPickedString = list[0].string;
 
-      if (i === 0) {
-        cur[key] = {
+  for (let i = 0; i < N; i++) {
+    const note = list[i];
+    const cur = {};
+
+    // The first note is always picked.
+    if (i === 0) {
+      for (const s of S) for (const p of P) {
+        cur[s + '|' + p] = {
           hops: 0, slants: 0,
           bias: (s === 'U' ? 1 : 0) + (p === 'UWPS' ? 1 : 0),
-          prev: null, hop: false, slantChange: false, stroke: s, slant: p,
+          prev: null, hop: false, slantChange: false, lifted: false,
+          stroke: s, slant: p,
         };
-        continue;
       }
+      lastPickedString = note.string;
+      dp.push(cur);
+      continue;
+    }
 
+    // Legato: no pick stroke, so the state is unchanged.
+    // A trapped pick rests on the adjacent string in the stroke direction.
+    // If the legato is on that string it is muted, so the pick must hop clear
+    // first (one hop covers a whole run of legato notes).
+    if (note.legato) {
+      for (const s of S) for (const p of P) {
+        const key = s + '|' + p;
+        const prev = dp[i - 1][key];
+        if (!prev) continue;
+
+        let hop = false, lifted = prev.lifted;
+        if (!lifted) {
+          let damped = null;
+          if (zoneOf(s, p) === 'BELOW') {
+            damped = lastPickedString + (s === 'D' ? -1 : 1);
+            if (damped < 1 || damped > 6) damped = null;
+          }
+          if (damped !== null && note.string === damped) {
+            hop = true;
+            lifted = true;
+          }
+        }
+
+        cur[key] = {
+          hops: prev.hops + (hop ? 1 : 0),
+          slants: prev.slants,
+          bias: prev.bias,
+          prev: key,
+          hop, slantChange: false, lifted,
+          stroke: s, slant: p,
+        };
+      }
+      dp.push(cur);
+      continue;
+    }
+
+    // Picked note: normal transition measured from the last picked string.
+    for (const s of S) for (const p of P) {
+      const key = s + '|' + p;
       let best = null;
+
       for (const s0 of S) for (const p0 of P) {
-        const prev = dp[i - 1][s0 + '|' + p0];
+        const pkey = s0 + '|' + p0;
+        const prev = dp[i - 1][pkey];
         if (!prev) continue;
 
         let hop = false, slantChange = false;
@@ -394,19 +441,17 @@ function solve(list, settings = {}) {
           slantChange = true;
         }
 
-        const a = picked[i - 1], b = picked[i];
-
-        if (a.string === b.string) {
+        if (lastPickedString === note.string) {
           // Same string: strokes must alternate.
           if (s === s0) continue;
         } else {
-          const ds = b.string - a.string;           // < 0 = toward 1st, > 0 = toward 6th
-          const zone0 = zoneOf(s0, p0);              // zone after the previous stroke
+          const ds = note.string - lastPickedString;   // < 0 = toward 1st, > 0 = toward 6th
+          const zone0 = zoneOf(s0, p0);
 
           if (s === s0) {
             // Same direction across strings = sweep / economy.
             if (!allowEconomy) continue;
-            if (zone0 === 'ABOVE') continue;         // can't sweep again after escaping
+            if (zone0 === 'ABOVE') continue;
             // A clean sweep crosses exactly ONE adjacent string in the sweep direction.
             // Skipping strings (or going against the grain) keeps the pick trapped -> hop.
             const adjacent = Math.abs(ds) === 1;
@@ -422,13 +467,17 @@ function solve(list, settings = {}) {
           hops: prev.hops + (hop ? 1 : 0),
           slants: prev.slants + (slantChange ? 1 : 0),
           bias: prev.bias,
-          prev: s0 + '|' + p0,
-          hop, slantChange, stroke: s, slant: p,
+          prev: pkey,
+          hop, slantChange, lifted: false,
+          stroke: s, slant: p,
         };
         if (better(cand, best)) best = cand;
       }
+
       cur[key] = best || null;
     }
+
+    lastPickedString = note.string;
     dp.push(cur);
   }
 
@@ -444,45 +493,41 @@ function solve(list, settings = {}) {
   let k = bestKey;
   for (let i = N - 1; i >= 0; i--) {
     const cell = dp[i][k];
-    states[i] = { stroke: cell.stroke, slant: cell.slant, hop: cell.hop, slantChange: cell.slantChange };
+    states[i] = {
+      stroke: cell.stroke, slant: cell.slant,
+      hop: cell.hop, slantChange: cell.slantChange,
+    };
     k = cell.prev;
   }
 
   const out = list.map((n, i) => ({
-    string: n.string, fret: n.fret, legato: !!n.legato, idx: i,
-    stroke: null, slant: null, zone: null, hop: false, slantChange: false,
+    string: n.string, fret: n.fret,
+    legato: i === 0 ? false : !!n.legato,
+    idx: i,
+    stroke: states[i].stroke,
+    slant: states[i].slant,
+    zone: zoneOf(states[i].stroke, states[i].slant),
+    hop: states[i].hop,
+    slantChange: states[i].slantChange,
   }));
-
-  let pi = 0;
-  for (let i = 0; i < list.length; i++) {
-    if (i === 0 || !list[i].legato) {
-      const st = states[pi++];
-      out[i].stroke = st.stroke;
-      out[i].slant = st.slant;
-      out[i].zone = zoneOf(st.stroke, st.slant);
-      out[i].hop = st.hop;
-      out[i].slantChange = st.slantChange;
-    }
-  }
-  // Legato notes inherit the current slant for display only.
-  let lastSlant = null;
-  for (const o of out) {
-    if (o.stroke) lastSlant = o.slant;
-    else o.slant = lastSlant;
-  }
 
   return {
     notes: out,
     hops: out.filter(o => o.hop).length,
     slantChanges: out.filter(o => o.slantChange).length,
     sweeps: out.filter((o, i) => {
+      if (o.legato || o.hop) return false;
       let j = i - 1;
-      while (j >= 0 && out[j].legato) j--;
-      return j >= 0 && !o.legato && out[j].stroke && o.stroke === out[j].stroke && o.string !== out[j].string && !o.hop;
+      while (j >= 0 && out[j].legato) {
+        if (out[j].hop) return false;
+        j--;
+      }
+      return j >= 0 && out[j].stroke && o.stroke === out[j].stroke && o.string !== out[j].string;
     }).length,
   };
 }
 /* ===== SOLVER END ===== */
+
 
 /* ---------- UI ---------- */
 const STRING_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
@@ -604,6 +649,9 @@ function renderTab(result) {
       p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.legatoBg}" stroke="${P.legato}"/>`);
       p.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${P.legato}" font-size="14" font-weight="700">${note.fret}</text>`);
       p.push(`<text x="${x}" y="34" text-anchor="middle" fill="${P.legato}" font-size="10">${t('svgLegato')}</text>`);
+      if (note.hop) {
+        p.push(`<text x="${x}" y="23" text-anchor="middle" fill="${P.hop}" font-size="9" font-weight="700">${t('svgHop')}</text>`);
+      }
     } else {
       const isEsc = note.zone === 'ABOVE';
       const color = isEsc ? P.escape : P.trapped;
@@ -660,8 +708,19 @@ function renderTab(result) {
 
 function renderSummary(result) {
   const el = $('summary');
-  const hopNotes = result.notes.filter(o => o.hop).map(o => o.idx + 1);
-  const list = hopNotes.join(', ');
+  const hopObjs = result.notes.filter(o => o.hop);
+  const plain  = hopObjs.filter(o => !o.legato).map(o => o.idx + 1);
+  const legato = hopObjs.filter(o => o.legato).map(o => o.idx + 1);
+
+  let msg;
+  if (hopObjs.length === 0) {
+    msg = `<p class="msg ok">${t('allFree')}</p>`;
+  } else {
+    const parts = [];
+    if (plain.length)  parts.push(t('hopAt', plain.join(', '), plain.length));
+    if (legato.length) parts.push(t('legatoHopAt', legato.join(', ')));
+    msg = `<p class="msg warn">${parts.join(' ')}</p>`;
+  }
 
   el.innerHTML = `
     <div class="stat-row">
@@ -669,9 +728,7 @@ function renderSummary(result) {
       <div class="stat"><b>${result.slantChanges}</b><span>${t('statSlants')}</span></div>
       <div class="stat"><b>${result.sweeps}</b><span>${t('statSweeps')}</span></div>
     </div>
-    ${result.hops === 0
-      ? `<p class="msg ok">${t('allFree')}</p>`
-      : `<p class="msg warn">${t('hopAt', list, hopNotes.length)}</p>`}
+    ${msg}
   `;
 }
 

@@ -30,14 +30,14 @@
 | 红色虚线 `hop` | 这次换弦需要 hop |
 | 蓝色虚线 `sweep` | 顺扫方向、相邻弦的经济换弦 |
 | 橙色 `↻` | 换 slant |
-| 紫色 `legato` / 弧线 | 不拨弦的 hammer-on / pull-off |
+| 紫色 `legato` / 弧线 | 不拨弦的 hammer-on / pull-off（红色 `hop` = 拨片正挡住该弦，需要先 hop） |
 
 ## 模型（简化版 single-escape）
 
 - 换弦落在 **escape stroke** 之后 → 免费。
 - 否则 → **hop**。
 - **Economy**：只有同方向、**相邻**弦的换弦 → 免费 sweep；跨弦视为 trapped → 算 hop。
-- **Legato** 不消耗拨弦，可以改变后续拨弦的奇偶，从而改变哪里是 escape。
+- **Legato** 不消耗拨弦，可以改变后续拨弦的奇偶；但 trapped 的拨片若正靠在该弦上会把弦制音，所以跨弦 legato 需要先 hop（拨片已 escape 除外）。
 - 目标函数是字典序：**hop 最少 → 换 slant 最少 → 起始偏好（D + DWPS）**。
 
 **不建模**：double escape（DBX）、零度倾斜、string hopping 本身。所以它给出的“最优”是这套两倾斜单逃逸模型内的最优，通常会落到 economy 或 2-way pickslanting 的解上。
