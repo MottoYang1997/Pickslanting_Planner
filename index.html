@@ -107,6 +107,11 @@
   input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
   .objective{display:flex;justify-content:space-between;gap:8px;font-size:12px;
     margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .boundary{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
+  .boundary-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px}
+  .boundary-row select{appearance:none;background:var(--chip-bg);border:1px solid var(--line);color:var(--text);
+    border-radius:7px;padding:6px 8px;font-size:12px;min-width:110px}
+  .boundary-hint{margin:0}
   .summary{margin-top:14px}
   .stat-row{display:flex;gap:8px}
   .stat{flex:1;min-width:0;background:var(--chip-bg);border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
@@ -207,6 +212,19 @@
       <span data-i18n="objective">Objective</span>
       <span class="muted" data-i18n="objectiveValue">min hops → min slant changes</span>
     </div>
+    <div class="boundary">
+      <div class="boundary-row">
+        <span data-i18n="boundary">Boundary strokes</span>
+        <select id="boundary">
+          <option value="any" data-i18n="anyState">Default (any)</option>
+          <option value="DD">D → D</option>
+          <option value="DU">D → U</option>
+          <option value="UD">U → D</option>
+          <option value="UU">U → U</option>
+        </select>
+      </div>
+      <div class="muted small boundary-hint" data-i18n="boundaryHint">Pin the first and last stroke to chain phrases.</div>
+    </div>
     <div id="summary" class="summary"></div>
   </section>
 
@@ -258,6 +276,9 @@ const I18N = {
     slantChange: 'Allow mid-phrase slant change',
     objective: 'Objective',
     objectiveValue: 'min hops → min slant changes',
+    boundary: 'Boundary strokes',
+    anyState: 'Default (any)',
+    boundaryHint: 'Pin the first and last stroke to chain phrases.',
     plan: 'Plan',
     statesTitle: 'Pick states — end-on view',
     statesSub: 'Looking from fret 1 toward 12; the view plane is perpendicular to the strings.',
@@ -310,6 +331,9 @@ const I18N = {
     slantChange: '允许中途换拨片倾斜（slant）',
     objective: '目标',
     objectiveValue: '先最少跳弦 → 再最少换 slant',
+    boundary: '首尾拨弦',
+    anyState: '默认（不管）',
+    boundaryHint: '固定首尾拨弦，方便和别的乐句拼接。',
     plan: '方案',
     statesTitle: '拨片状态 —— 沿弦视角',
     statesSub: '从 1 品往 12 品看；视平面与琴弦垂直。',
@@ -386,6 +410,9 @@ const zoneOf = (stroke, slant) => (stroke === ESCAPE[slant] ? 'ABOVE' : 'BELOW')
 function solve(list, settings = {}) {
   const allowEconomy     = settings.allowEconomy !== false;
   const allowSlantChange = settings.allowSlantChange !== false;
+  const boundary         = settings.boundary || 'any';
+  const firstStroke      = boundary === 'any' ? null : boundary[0];
+  const lastStroke       = boundary === 'any' ? null : boundary[1];
 
   const N = list.length;
   if (!N) return null;
@@ -410,6 +437,7 @@ function solve(list, settings = {}) {
     // The first note is always picked.
     if (i === 0) {
       for (const s of S) for (const p of P) {
+        if (firstStroke && s !== firstStroke) continue;
         cur[s + '|' + p] = {
           hops: 0, slants: 0,
           bias: (s === 'U' ? 1 : 0) + (p === 'UWPS' ? 1 : 0),
@@ -517,6 +545,7 @@ function solve(list, settings = {}) {
 
   let bestCell = null, bestKey = null;
   for (const s of S) for (const p of P) {
+    if (lastStroke && s !== lastStroke) continue;
     const k = s + '|' + p;
     const cell = dp[N - 1][k];
     if (cell && better(cell, bestCell)) { bestCell = cell; bestKey = k; }
@@ -889,6 +918,7 @@ function refresh() {
   const result = solve(notes, {
     allowEconomy: $('economy').checked,
     allowSlantChange: $('slantChange').checked,
+    boundary: $('boundary').value,
   });
 
   if (!result) {
@@ -941,6 +971,7 @@ $('ex-desc').addEventListener('click', () => loadExample('desc'));
 $('clear').addEventListener('click', () => { notes = []; refresh(); });
 $('economy').addEventListener('change', refresh);
 $('slantChange').addEventListener('change', refresh);
+$('boundary').addEventListener('change', refresh);
 $('theme').addEventListener('click', () => {
   theme = theme === 'dark' ? 'light' : 'dark';
   store.set('pp-theme', theme);
