@@ -1,2 +1,55 @@
-# Pickslanting_Planner
-Vibe-coded Pickslant Planner
+# Pickslant Planner
+
+单文件网页小工具：在指板上点出一串音，自动给出 **hop 最少**的拨弦方向 + 拨片倾斜方案。
+
+## 用法
+
+1. 打开 `index.html`（本地双击，或部署后的 GitHub Pages 地址）。
+2. 在指板上点击添加音符。**6 弦在下、1 弦在上**，和标准 tab 一致。
+3. 每个音右侧的 `P / L` 可切换 **picked / legato**（hammer-on / pull-off）。第一个音必须是 picked。
+4. 右侧规则开关：
+   - **Allow economy / sweep**：允许经济扫拨。
+   - **Allow mid-phrase slant change**：允许中途换 slant（2-way pickslanting）。
+5. 右上角两个按钮：
+   - **EN / 中文**：切换界面语言。
+   - **☀ / ☾**：切换白天 / 夜晚模式。
+6. 下方 **PLAN** 就是结果。
+
+> 首次打开跟随系统配色，语言默认英文。选择会写入 `localStorage`（GitHub Pages 等 http/https 环境会记住；本地 `file://` 预览在部分浏览器里刷新后会重置）。
+
+## 图例
+
+| 符号 | 含义 |
+|---|---|
+| 蓝色拨片（尖朝下） | DWPS，尖朝 6 弦 → **上拨 escape** |
+| 橙色拨片（尖朝上） | UWPS，尖朝 1 弦 → **下拨 escape** |
+| `∩` | 下拨 |
+| `V` | 上拨 |
+| 绿色品号 | escape 后的音（换弦免费） |
+| 灰色品号 | trapped |
+| 红色虚线 `hop` | 这次换弦需要 hop |
+| 蓝色虚线 `sweep` | 顺扫方向的经济换弦 |
+| 橙色 `↻` | 换 slant |
+| 紫色 `legato` / 弧线 | 不拨弦的 hammer-on / pull-off |
+
+## 模型（简化版 single-escape）
+
+- 换弦落在 **escape stroke** 之后 → 免费。
+- 否则 → **hop**。
+- **Economy**：同方向、顺扫方向的换弦 → 免费 sweep（跨弦数只作 tie-break）。
+- **Legato** 不消耗拨弦，可以改变后续拨弦的奇偶，从而改变哪里是 escape。
+- 目标函数是字典序：**hop 最少 → 换 slant 最少 → 跨弦数最少 → 起始偏好（D + DWPS）**。
+
+**不建模**：double escape（DBX）、零度倾斜、string hopping 本身。所以它给出的“最优”是这套两倾斜单逃逸模型内的最优，通常会落到 economy 或 2-way pickslanting 的解上。
+
+## 部署到 GitHub Pages
+
+1. 新建一个 repo，把 `index.html` 放到根目录。
+2. **Settings → Pages → Build and deployment → Source: Deploy from a branch → `main` / `(root)`**。
+3. 等一分钟，访问 `https://<你的用户名>.github.io/<repo>/`。
+
+单文件、零依赖、无构建，直接就能跑。
+
+## 开发
+
+改 `index.html` 即可。求解器在 `/* ===== SOLVER START ===== */` 和 `/* ===== SOLVER END ===== */` 之间，是纯函数，可以单独抽出来做单测。

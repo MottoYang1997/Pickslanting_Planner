@@ -1,0 +1,724 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pickslant Planner</title>
+<style>
+  :root{
+    --bg:#0d1016; --glow:#1a2435; --panel:#151a23; --panel2:#1b2230; --line:#2a3342;
+    --text:#e7ecf3; --muted:#8b96a8;
+    --blue:#38bdf8; --orange:#fb923c; --green:#4ade80; --red:#f87171;
+    --purple:#c084fc; --accent:#6ea8fe;
+    --cell-bg:#10151d; --cell-border:#232c3a; --cell-hover:#16202e;
+    --used-bg:#17324f; --used-border:#2e6aa6;
+    --chip-bg:#10151d; --mini-bg:#1a2130; --btn-bg:#10151d;
+    --legato-bg:#171029; --legato-line:#5b3a86; --on-bg:#3b2560;
+    --details-bg:#111620;
+    color-scheme: dark;
+  }
+  html[data-theme="light"]{
+    --bg:#f4f7fb; --glow:#e4ecfb; --panel:#ffffff; --panel2:#f3f6fb; --line:#d7deea;
+    --text:#17202e; --muted:#5c687a;
+    --blue:#0284c7; --orange:#ea580c; --green:#16a34a; --red:#dc2626;
+    --purple:#7c3aed; --accent:#2563eb;
+    --cell-bg:#f7f9fc; --cell-border:#dfe5ee; --cell-hover:#eef4ff;
+    --used-bg:#dbeafe; --used-border:#60a5fa;
+    --chip-bg:#f7f9fc; --mini-bg:#eef2f8; --btn-bg:#ffffff;
+    --legato-bg:#f5edff; --legato-line:#c4b5fd; --on-bg:#ede9fe;
+    --details-bg:#f7f9fc;
+    color-scheme: light;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    background:radial-gradient(1200px 650px at 18% -12%,var(--glow) 0%,var(--bg) 58%);
+    color:var(--text);
+    font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    min-height:100vh; padding-bottom:40px;
+  }
+  header{max-width:1180px;margin:0 auto;padding:26px 24px 6px;display:flex;
+    align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  .brand{min-width:0}
+  h1{margin:0;font-size:22px;letter-spacing:.2px}
+  header p{margin:6px 0 0;color:var(--muted)}
+  .top-controls{display:flex;gap:6px;flex:0 0 auto;padding-top:2px}
+  main{max-width:1180px;margin:0 auto;padding:14px 24px;display:grid;
+    grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:16px}
+  @media (max-width:880px){main{grid-template-columns:1fr}}
+  .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));
+    border:1px solid var(--line);border-radius:14px;padding:16px}
+  .output{grid-column:1 / -1}
+  h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.14em;
+    color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .muted{color:var(--muted)}
+  .small{font-size:11px;text-transform:none;letter-spacing:0}
+  .fb-scroll{overflow-x:auto;padding-bottom:6px}
+  .fb-grid{display:grid;grid-template-columns:54px repeat(16,30px);gap:3px;align-items:center;min-width:max-content}
+  .fb-head{font-size:10px;text-align:center;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .fb-label{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
+  .fb-cell{appearance:none;width:30px;height:26px;border:1px solid var(--cell-border);background:var(--cell-bg);
+    border-radius:6px;cursor:pointer;transition:background .12s,border-color .12s;padding:0;display:flex;align-items:center;justify-content:center}
+  .fb-cell:hover{border-color:var(--accent);background:var(--cell-hover)}
+  .fb-cell.used{background:var(--used-bg);border-color:var(--used-border)}
+  .fb-cell.used::after{content:"";width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 8px var(--accent)}
+  .seq-head{display:flex;align-items:center;justify-content:space-between;margin-top:16px;gap:8px;flex-wrap:wrap}
+  .seq-head h2{margin:0}
+  .seq-actions{display:flex;gap:6px}
+  button.ghost{appearance:none;background:var(--btn-bg);border:1px solid var(--line);color:var(--text);
+    border-radius:7px;padding:5px 9px;font-size:12px;cursor:pointer;line-height:1.2}
+  button.ghost:hover{border-color:var(--accent);color:var(--accent)}
+  button.ghost.danger:hover{border-color:var(--red);color:var(--red)}
+  #sequence{list-style:none;padding:0;margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px;min-height:30px}
+  #sequence li{display:flex;align-items:center;gap:6px;background:var(--chip-bg);border:1px solid var(--line);
+    border-radius:8px;padding:4px 5px 4px 7px}
+  #sequence li.is-legato{border-color:var(--legato-line);background:var(--legato-bg)}
+  .idx{font-size:10px;color:var(--muted);min-width:15px;text-align:right;font-family:ui-monospace,monospace}
+  .note-chip{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+  .note-chip small{color:var(--muted);padding:0 1px}
+  .legato-btn,.del-btn{appearance:none;border:1px solid transparent;background:var(--mini-bg);color:var(--muted);
+    width:22px;height:22px;border-radius:6px;font-size:11px;cursor:pointer;font-family:ui-monospace,monospace}
+  .legato-btn.on{background:var(--on-bg);color:var(--purple);border-color:var(--legato-line)}
+  .legato-btn:disabled{opacity:.35;cursor:not-allowed}
+  .del-btn:hover{color:var(--red);border-color:var(--red)}
+  .settings label{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px dashed var(--line);cursor:pointer}
+  .settings label:last-of-type{border-bottom:0}
+  input[type=checkbox]{accent-color:var(--accent);width:15px;height:15px}
+  .objective{display:flex;justify-content:space-between;gap:8px;font-size:12px;
+    margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+  .summary{margin-top:14px}
+  .stat-row{display:flex;gap:8px}
+  .stat{flex:1;background:var(--chip-bg);border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
+  .stat b{display:block;font-size:22px;line-height:1.1}
+  .stat span{font-size:11px;color:var(--muted)}
+  .msg{margin:10px 0 0;font-size:12.5px}
+  .msg.ok{color:var(--green)}
+  .msg.warn{color:var(--red)}
+  .msg.info{color:var(--muted)}
+  #tab{overflow-x:auto}
+  #tab svg{display:block;max-width:none}
+  .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;color:var(--muted);font-size:12px}
+  .legend-item{display:flex;align-items:center;gap:6px}
+  .lg-dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+  .lg-dash{width:20px;height:0;border-top:2px dashed;display:inline-block}
+  .lg-rot{color:var(--orange);font-size:14px}
+  .lg-slur{color:var(--purple);font-size:16px;line-height:1}
+  footer{max-width:1180px;margin:0 auto;padding:0 24px}
+  details{background:var(--details-bg);border:1px solid var(--line);border-radius:10px;padding:10px 14px;color:var(--muted);font-size:12.5px}
+  details summary{cursor:pointer;color:var(--text);font-weight:600}
+  details ul{margin:8px 0 0;padding-left:18px}
+  details li{margin:3px 0}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1 data-i18n="title">Pickslant Planner</h1>
+    <p data-i18n="subtitle">Plot a note sequence on the fretboard → get the hop-minimal stroke &amp; pickslant plan.</p>
+  </div>
+  <div class="top-controls">
+    <button id="lang" class="ghost" data-i18n-title="langTitle">中文</button>
+    <button id="theme" class="ghost" data-i18n-title="themeTitle">☀</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel">
+    <h2><span data-i18n="fretboard">Fretboard</span> <span class="muted small" data-i18n="fretboardHint">click to append · 6th = bottom</span></h2>
+    <div class="fb-scroll"><div id="fretboard"></div></div>
+
+    <div class="seq-head">
+      <h2 data-i18n="sequence">Sequence</h2>
+      <div class="seq-actions">
+        <button id="ex-asc" class="ghost" data-i18n="exAsc" data-i18n-title="exAscTitle">↑ 3NPS</button>
+        <button id="ex-desc" class="ghost" data-i18n="exDesc" data-i18n-title="exDescTitle">↓ 3NPS</button>
+        <button id="clear" class="ghost danger" data-i18n="clear">Clear</button>
+      </div>
+    </div>
+    <ol id="sequence"></ol>
+  </section>
+
+  <section class="panel settings">
+    <h2 data-i18n="rules">Rules</h2>
+    <label><input type="checkbox" id="economy" checked> <span data-i18n="economy">Allow economy / sweep</span></label>
+    <label><input type="checkbox" id="slantChange" checked> <span data-i18n="slantChange">Allow mid-phrase slant change</span></label>
+    <div class="objective">
+      <span data-i18n="objective">Objective</span>
+      <span class="muted" data-i18n="objectiveValue">min hops → min slant changes</span>
+    </div>
+    <div id="summary" class="summary"></div>
+  </section>
+
+  <section class="panel output">
+    <h2 data-i18n="plan">Plan</h2>
+    <div id="tab"></div>
+    <div id="legend" class="legend"></div>
+  </section>
+</main>
+
+<footer>
+  <details>
+    <summary data-i18n="howTitle">How the model works (and what it ignores)</summary>
+    <ul>
+      <li data-i18n-html="how1"><b>DWPS</b> = pick tip toward the 6th string → the <b>upstroke</b> escapes.</li>
+      <li data-i18n-html="how2"><b>UWPS</b> = pick tip toward the 1st string → the <b>downstroke</b> escapes.</li>
+      <li data-i18n-html="how3">A string change is <b>free</b> if it happens right after an escape stroke.</li>
+      <li data-i18n-html="how4"><b>Economy:</b> a same-direction string change in the sweep direction is a free sweep (small rake penalty for skips).</li>
+      <li data-i18n-html="how5"><b>Trapped</b> string change = one <b>hop</b>.</li>
+      <li data-i18n-html="how6"><b>Legato</b> notes consume no pick stroke and can bridge string changes for free.</li>
+      <li data-i18n-html="how7">Objective: minimize hops → then slant changes → then skipped strings.</li>
+      <li data-i18n-html="how8"><b>Not modelled:</b> double escape (DBX), zero-degree pickslant, string-hopping itself. This is a single-escape approximation.</li>
+    </ul>
+  </details>
+</footer>
+
+<script>
+/* ---------- i18n ---------- */
+const I18N = {
+  en: {
+    title: 'Pickslant Planner',
+    subtitle: 'Plot a note sequence on the fretboard → get the hop-minimal stroke & pickslant plan.',
+    fretboard: 'Fretboard',
+    fretboardHint: 'click to append · 6th = bottom',
+    sequence: 'Sequence',
+    exAsc: '↑ 3NPS', exAscTitle: '3 notes per string, strings 6–4',
+    exDesc: '↓ 3NPS', exDescTitle: '3 notes per string, strings 1–3',
+    clear: 'Clear',
+    rules: 'Rules',
+    economy: 'Allow economy / sweep',
+    slantChange: 'Allow mid-phrase slant change',
+    objective: 'Objective',
+    objectiveValue: 'min hops → min slant changes',
+    plan: 'Plan',
+    statHops: 'hops', statSlants: 'slant changes', statSweeps: 'sweeps',
+    allFree: 'Every string change is hop-free.',
+    addNotes: 'Add notes to solve.',
+    addNotesPlan: 'Add some notes to see the plan.',
+    noSolution: 'No valid solution with the current rules.',
+    noNotes: 'No notes yet — click the fretboard.',
+    legatoToggle: 'toggle legato (hammer/pull)',
+    firstPicked: 'first note must be picked',
+    remove: 'remove',
+    lgDwps: 'DWPS (tip → 6th)',
+    lgUwps: 'UWPS (tip → 1st)',
+    lgDown: 'downstroke', lgUp: 'upstroke',
+    lgEsc: 'escaped → free change', lgTrap: 'trapped',
+    lgHop: 'hop', lgSweep: 'sweep', lgSlant: 'slant change', lgLegato: 'legato (h/p)',
+    howTitle: 'How the model works (and what it ignores)',
+    how1: '<b>DWPS</b> = pick tip toward the 6th string → the <b>upstroke</b> escapes.',
+    how2: '<b>UWPS</b> = pick tip toward the 1st string → the <b>downstroke</b> escapes.',
+    how3: 'A string change is <b>free</b> if it happens right after an escape stroke.',
+    how4: '<b>Economy:</b> a same-direction string change in the sweep direction is a free sweep (small rake penalty for skips).',
+    how5: '<b>Trapped</b> string change = one <b>hop</b>.',
+    how6: '<b>Legato</b> notes consume no pick stroke and can bridge string changes for free.',
+    how7: 'Objective: minimize hops → then slant changes → then skipped strings.',
+    how8: '<b>Not modelled:</b> double escape (DBX), zero-degree pickslant, string-hopping itself. This is a single-escape approximation.',
+    themeTitle: 'Toggle light/dark',
+    langTitle: 'Switch language',
+    svgLegato: 'legato', svgHop: 'hop', svgSweep: 'sweep',
+    hopAt: (list, n) => `Hop at note${n > 1 ? 's' : ''} ${list}. Try a slant change, legato, or a sweep.`,
+  },
+  zh: {
+    title: '拨片规划器',
+    subtitle: '在指板上点出一串音 → 自动给出跳弦最少的拨弦方向与拨片倾斜方案。',
+    fretboard: '指板',
+    fretboardHint: '点击添加 · 6 弦在下',
+    sequence: '音序',
+    exAsc: '↑ 3NPS', exAscTitle: '每弦 3 音，6–4 弦',
+    exDesc: '↓ 3NPS', exDescTitle: '每弦 3 音，1–3 弦',
+    clear: '清空',
+    rules: '规则',
+    economy: '允许经济扫拨',
+    slantChange: '允许中途换拨片倾斜（slant）',
+    objective: '目标',
+    objectiveValue: '先最少跳弦 → 再最少换 slant',
+    plan: '方案',
+    statHops: '跳弦', statSlants: '换 slant', statSweeps: '扫拨',
+    allFree: '所有换弦都无需跳弦。',
+    addNotes: '先添加音符。',
+    addNotesPlan: '添加音符后这里会显示方案。',
+    noSolution: '当前规则下无解。',
+    noNotes: '还没有音符 — 点击指板添加。',
+    legatoToggle: '切换 legato（hammer-on / pull-off）',
+    firstPicked: '第一个音必须是 picked',
+    remove: '删除',
+    lgDwps: 'DWPS（尖朝 6 弦）',
+    lgUwps: 'UWPS（尖朝 1 弦）',
+    lgDown: '下拨', lgUp: '上拨',
+    lgEsc: '已 escape → 换弦免费', lgTrap: 'trapped（被困）',
+    lgHop: '跳弦', lgSweep: '扫拨', lgSlant: '换 slant', lgLegato: 'legato（h/p）',
+    howTitle: '模型说明（以及不建模什么）',
+    how1: '<b>DWPS</b>：拨片尖朝 6 弦 → <b>上拨</b> escape。',
+    how2: '<b>UWPS</b>：拨片尖朝 1 弦 → <b>下拨</b> escape。',
+    how3: '换弦如果紧跟在 escape stroke 之后，就<b>免费</b>。',
+    how4: '<b>经济扫拨：</b>同方向、顺扫方向的换弦是免费 sweep（跨弦只作小惩罚）。',
+    how5: '<b>Trapped</b> 换弦 = 一次<b>跳弦</b>。',
+    how6: '<b>Legato</b> 不消耗拨弦，还能免费跨弦。',
+    how7: '目标：先最少跳弦 → 再最少换 slant → 再最少跨弦。',
+    how8: '<b>不建模：</b>double escape（DBX）、零度倾斜、string hopping 本身。这是单逃逸近似。',
+    themeTitle: '切换白天/夜晚',
+    langTitle: '切换语言',
+    svgLegato: '连音', svgHop: '跳弦', svgSweep: '扫拨',
+    hopAt: (list) => `第 ${list} 音需要跳弦。可以试试换 slant、legato 或扫拨。`,
+  },
+};
+
+const PALETTE = {
+  dark: {
+    stringLine: '#2a3342', stringLabel: '#8b96a8', guide: '#232c3a',
+    noteBg: '#0f141c', escape: '#4ade80', trapped: '#9aa6b8',
+    dwps: '#38bdf8', uwps: '#fb923c', hop: '#f87171', sweep: '#38bdf8',
+    slant: '#fb923c', legato: '#c084fc', legatoBg: '#161226',
+  },
+  light: {
+    stringLine: '#d7deea', stringLabel: '#5c687a', guide: '#e2e8f2',
+    noteBg: '#ffffff', escape: '#16a34a', trapped: '#5c687a',
+    dwps: '#0284c7', uwps: '#ea580c', hop: '#dc2626', sweep: '#0284c7',
+    slant: '#ea580c', legato: '#7c3aed', legatoBg: '#f5edff',
+  },
+};
+
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+let lang = store.get('pp-lang') || 'en';
+let theme = store.get('pp-theme') ||
+  (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+
+function t(key, ...args) {
+  const v = (I18N[lang] && I18N[lang][key]) ?? I18N.en[key] ?? key;
+  return typeof v === 'function' ? v(...args) : v;
+}
+
+/* ===== SOLVER START ===== */
+const ESCAPE = { DWPS: 'U', UWPS: 'D' };
+const zoneOf = (stroke, slant) => (stroke === ESCAPE[slant] ? 'ABOVE' : 'BELOW');
+
+function solve(list, settings = {}) {
+  const allowEconomy   = settings.allowEconomy   !== false;
+  const allowSlantChange = settings.allowSlantChange !== false;
+
+  // Legato notes do not consume a pick stroke; only picked notes form pick transitions.
+  const picked = [];
+  list.forEach((n, idx) => { if (idx === 0 || !n.legato) picked.push({ string: n.string, idx }); });
+  if (!picked.length) return null;
+
+  const S = ['D', 'U'], P = ['DWPS', 'UWPS'];
+  const N = picked.length;
+  const dp = [];
+
+  // Lexicographic: fewer hops, then fewer slant changes, then fewer skipped strings, then start bias.
+  const better = (a, b) => {
+    if (!b) return true;
+    if (a.hops   !== b.hops)   return a.hops   < b.hops;
+    if (a.slants !== b.slants) return a.slants < b.slants;
+    if (a.skips  !== b.skips)  return a.skips  < b.skips;
+    return a.bias < b.bias;
+  };
+
+  for (let i = 0; i < N; i++) {
+    const cur = {};
+    for (const s of S) for (const p of P) {
+      const key = s + '|' + p;
+
+      if (i === 0) {
+        cur[key] = {
+          hops: 0, slants: 0, skips: 0,
+          bias: (s === 'U' ? 1 : 0) + (p === 'UWPS' ? 1 : 0),
+          prev: null, hop: false, slantChange: false, stroke: s, slant: p,
+        };
+        continue;
+      }
+
+      let best = null;
+      for (const s0 of S) for (const p0 of P) {
+        const prev = dp[i - 1][s0 + '|' + p0];
+        if (!prev) continue;
+
+        let hop = false, slantChange = false, skips = 0;
+
+        if (p !== p0) {
+          if (!allowSlantChange) continue;
+          slantChange = true;
+        }
+
+        const a = picked[i - 1], b = picked[i];
+
+        if (a.string === b.string) {
+          // Same string: strokes must alternate.
+          if (s === s0) continue;
+        } else {
+          const ds = b.string - a.string;           // < 0 = toward 1st, > 0 = toward 6th
+          const zone0 = zoneOf(s0, p0);              // zone after the previous stroke
+
+          if (s === s0) {
+            // Same direction across strings = sweep / economy.
+            if (!allowEconomy) continue;
+            if (zone0 === 'ABOVE') continue;         // can't sweep again after escaping
+            const natural = (s === 'D' && ds < 0) || (s === 'U' && ds > 0);
+            if (!natural) hop = true;                // sweep against the grain = hop
+            else skips = Math.max(0, Math.abs(ds) - 1);
+          } else {
+            // Alternate stroke across strings: free only if the pick already escaped.
+            if (zone0 === 'BELOW') hop = true;
+          }
+        }
+
+        const cand = {
+          hops: prev.hops + (hop ? 1 : 0),
+          slants: prev.slants + (slantChange ? 1 : 0),
+          skips: prev.skips + skips,
+          bias: prev.bias,
+          prev: s0 + '|' + p0,
+          hop, slantChange, stroke: s, slant: p,
+        };
+        if (better(cand, best)) best = cand;
+      }
+      cur[key] = best || null;
+    }
+    dp.push(cur);
+  }
+
+  let bestCell = null, bestKey = null;
+  for (const s of S) for (const p of P) {
+    const k = s + '|' + p;
+    const cell = dp[N - 1][k];
+    if (cell && better(cell, bestCell)) { bestCell = cell; bestKey = k; }
+  }
+  if (!bestCell) return null;
+
+  const states = new Array(N);
+  let k = bestKey;
+  for (let i = N - 1; i >= 0; i--) {
+    const cell = dp[i][k];
+    states[i] = { stroke: cell.stroke, slant: cell.slant, hop: cell.hop, slantChange: cell.slantChange };
+    k = cell.prev;
+  }
+
+  const out = list.map((n, i) => ({
+    string: n.string, fret: n.fret, legato: !!n.legato, idx: i,
+    stroke: null, slant: null, zone: null, hop: false, slantChange: false,
+  }));
+
+  let pi = 0;
+  for (let i = 0; i < list.length; i++) {
+    if (i === 0 || !list[i].legato) {
+      const st = states[pi++];
+      out[i].stroke = st.stroke;
+      out[i].slant = st.slant;
+      out[i].zone = zoneOf(st.stroke, st.slant);
+      out[i].hop = st.hop;
+      out[i].slantChange = st.slantChange;
+    }
+  }
+  // Legato notes inherit the current slant for display only.
+  let lastSlant = null;
+  for (const o of out) {
+    if (o.stroke) lastSlant = o.slant;
+    else o.slant = lastSlant;
+  }
+
+  return {
+    notes: out,
+    hops: out.filter(o => o.hop).length,
+    slantChanges: out.filter(o => o.slantChange).length,
+    sweeps: out.filter((o, i) => {
+      let j = i - 1;
+      while (j >= 0 && out[j].legato) j--;
+      return j >= 0 && !o.legato && out[j].stroke && o.stroke === out[j].stroke && o.string !== out[j].string && !o.hop;
+    }).length,
+  };
+}
+/* ===== SOLVER END ===== */
+
+/* ---------- UI ---------- */
+const STRING_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
+let notes = [];
+
+const $ = id => document.getElementById(id);
+
+function buildFretboard() {
+  const FRETS = 15;
+  const el = $('fretboard');
+  let html = '<div class="fb-grid">';
+  html += '<div class="fb-head"></div>';
+  for (let f = 0; f <= FRETS; f++) html += `<div class="fb-head">${f}</div>`;
+  for (let s = 1; s <= 6; s++) {
+    html += `<div class="fb-label">${s} ${STRING_NAMES[s - 1]}</div>`;
+    for (let f = 0; f <= FRETS; f++) {
+      html += `<button class="fb-cell" data-string="${s}" data-fret="${f}" aria-label="string ${s} fret ${f}"></button>`;
+    }
+  }
+  html += '</div>';
+  el.innerHTML = html;
+  el.querySelectorAll('.fb-cell').forEach(btn => {
+    btn.addEventListener('click', () => {
+      notes.push({ string: +btn.dataset.string, fret: +btn.dataset.fret, legato: false });
+      refresh();
+    });
+  });
+}
+
+function highlightFretboard() {
+  document.querySelectorAll('.fb-cell').forEach(c => c.classList.remove('used'));
+  notes.forEach(n => {
+    const c = document.querySelector(`.fb-cell[data-string="${n.string}"][data-fret="${n.fret}"]`);
+    if (c) c.classList.add('used');
+  });
+}
+
+function renderSequence() {
+  const el = $('sequence');
+  if (!notes.length) {
+    el.innerHTML = `<li class="muted small" style="border:0;background:none">${t('noNotes')}</li>`;
+    return;
+  }
+  el.innerHTML = notes.map((n, i) => `
+    <li class="${n.legato ? 'is-legato' : ''}">
+      <span class="idx">${i + 1}</span>
+      <span class="note-chip">${n.string}<small>/</small>${n.fret}</span>
+      <button class="legato-btn ${n.legato ? 'on' : ''}" data-i="${i}"
+        title="${i === 0 ? t('firstPicked') : t('legatoToggle')}"
+        ${i === 0 ? 'disabled' : ''}>${n.legato ? 'L' : 'P'}</button>
+      <button class="del-btn" data-i="${i}" title="${t('remove')}">×</button>
+    </li>`).join('');
+
+  el.querySelectorAll('.legato-btn').forEach(b => b.addEventListener('click', () => {
+    const i = +b.dataset.i;
+    if (i === 0) return;
+    notes[i].legato = !notes[i].legato;
+    refresh();
+  }));
+  el.querySelectorAll('.del-btn').forEach(b => b.addEventListener('click', () => {
+    notes.splice(+b.dataset.i, 1);
+    refresh();
+  }));
+}
+
+/* ---------- SVG ---------- */
+function pickIcon(cx, cy, slant) {
+  const P = PALETTE[theme];
+  const tipDown = slant === 'DWPS';
+  const color = tipDown ? P.dwps : P.uwps;
+  const rot = tipDown ? 0 : 180;
+  return `<g transform="translate(${cx} ${cy}) rotate(${rot})">
+    <path d="M0 -12 C6.5 -12 10.5 -6.5 10.5 0.5 L0 15.5 L-10.5 0.5 C-10.5 -6.5 -6.5 -12 0 -12 Z"
+      fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+  </g>`;
+}
+
+function strokeGlyph(cx, cy, stroke, color) {
+  if (stroke === 'D') {
+    return `<path d="M${cx - 7} ${cy + 5} L${cx - 7} ${cy - 3} L${cx + 7} ${cy - 3} L${cx + 7} ${cy + 5}"
+      fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  return `<path d="M${cx - 7} ${cy - 5} L${cx} ${cy + 5} L${cx + 7} ${cy - 5}"
+    fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+}
+
+function renderTab(result) {
+  const P = PALETTE[theme];
+  const ns = result.notes;
+  const n = ns.length;
+  if (!n) return `<p class="muted">${t('addNotesPlan')}</p>`;
+
+  const step = 52, left = 70, top = 92, gap = 19;
+  const width = left + n * step + 30;
+  const height = top + 5 * gap + 34;
+
+  const p = [];
+  p.push(`<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">`);
+
+  // strings
+  for (let s = 1; s <= 6; s++) {
+    const y = top + (s - 1) * gap;
+    p.push(`<line x1="${left - 12}" y1="${y}" x2="${width - 18}" y2="${y}" stroke="${P.stringLine}"/>`);
+    p.push(`<text x="${left - 50}" y="${y + 4}" fill="${P.stringLabel}" font-size="11">${s} ${STRING_NAMES[s - 1]}</text>`);
+  }
+
+  // notes
+  ns.forEach((note, i) => {
+    const x = left + i * step + step / 2;
+    const y = top + (note.string - 1) * gap;
+
+    p.push(`<line x1="${x}" y1="64" x2="${x}" y2="${y - 11}" stroke="${P.guide}" stroke-dasharray="2 3"/>`);
+
+    if (note.legato) {
+      p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.legatoBg}" stroke="${P.legato}"/>`);
+      p.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${P.legato}" font-size="14" font-weight="700">${note.fret}</text>`);
+      p.push(`<text x="${x}" y="34" text-anchor="middle" fill="${P.legato}" font-size="10">${t('svgLegato')}</text>`);
+    } else {
+      const isEsc = note.zone === 'ABOVE';
+      const color = isEsc ? P.escape : P.trapped;
+      p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.noteBg}"/>`);
+      p.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${color}" font-size="14" font-weight="700">${note.fret}</text>`);
+      p.push(pickIcon(x, 26, note.slant));
+      p.push(strokeGlyph(x, 54, note.stroke, isEsc ? P.escape : P.trapped));
+    }
+  });
+
+  // legato slurs (chain to previous note)
+  for (let i = 1; i < n; i++) {
+    if (!ns[i].legato) continue;
+    const a = ns[i - 1], b = ns[i];
+    const xa = left + (i - 1) * step + step / 2;
+    const xb = left + i * step + step / 2;
+    const ya = top + (a.string - 1) * gap - 12;
+    const yb = top + (b.string - 1) * gap - 12;
+    p.push(`<path d="M${xa + 12} ${ya} Q${(xa + xb) / 2} ${Math.min(ya, yb) - 16} ${xb - 12} ${yb}" fill="none" stroke="${P.legato}" stroke-width="1.5"/>`);
+    const label = b.fret > a.fret ? 'h' : b.fret < a.fret ? 'p' : '';
+    if (label) p.push(`<text x="${(xa + xb) / 2}" y="${Math.min(ya, yb) - 18}" text-anchor="middle" fill="${P.legato}" font-size="10">${label}</text>`);
+  }
+
+  // hop / sweep / slant-change markers between consecutive picked notes
+  let lastPicked = -1;
+  for (let i = 0; i < n; i++) {
+    if (ns[i].legato) continue;
+    if (lastPicked >= 0) {
+      const a = ns[lastPicked], b = ns[i];
+      const xa = left + lastPicked * step + step / 2;
+      const xb = left + i * step + step / 2;
+      const ya = top + (a.string - 1) * gap;
+      const yb = top + (b.string - 1) * gap;
+      const mx = (xa + xb) / 2, my = (ya + yb) / 2;
+
+      if (b.hop) {
+        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.hop}" stroke-width="2" stroke-dasharray="3 3"/>`);
+        p.push(`<text x="${mx}" y="${my - 5}" text-anchor="middle" fill="${P.hop}" font-size="10">${t('svgHop')}</text>`);
+      } else if (a.stroke === b.stroke && a.string !== b.string) {
+        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.sweep}" stroke-width="1.5" stroke-dasharray="2 3" opacity=".8"/>`);
+        p.push(`<text x="${mx}" y="${my - 5}" text-anchor="middle" fill="${P.sweep}" font-size="9">${t('svgSweep')}</text>`);
+      }
+      if (b.slantChange) {
+        p.push(`<circle cx="${mx}" cy="26" r="8" fill="${theme === 'dark' ? '#241708' : '#fff3e6'}" stroke="${P.slant}" stroke-width="1.2"/>`);
+        p.push(`<text x="${mx}" y="30" text-anchor="middle" fill="${P.slant}" font-size="11">↻</text>`);
+      }
+    }
+    lastPicked = i;
+  }
+
+  p.push('</svg>');
+  return p.join('');
+}
+
+function renderSummary(result) {
+  const el = $('summary');
+  const hopNotes = result.notes.filter(o => o.hop).map(o => o.idx + 1);
+  const list = hopNotes.join(', ');
+
+  el.innerHTML = `
+    <div class="stat-row">
+      <div class="stat"><b>${result.hops}</b><span>${t('statHops')}</span></div>
+      <div class="stat"><b>${result.slantChanges}</b><span>${t('statSlants')}</span></div>
+      <div class="stat"><b>${result.sweeps}</b><span>${t('statSweeps')}</span></div>
+    </div>
+    ${result.hops === 0
+      ? `<p class="msg ok">${t('allFree')}</p>`
+      : `<p class="msg warn">${t('hopAt', list, hopNotes.length)}</p>`}
+  `;
+}
+
+function renderLegend() {
+  const P = PALETTE[theme];
+  const pick = (color, rot) => `<svg width="14" height="18" viewBox="-12 -14 24 28"><g transform="rotate(${rot})"><path d="M0 -12 C6.5 -12 10.5 -6.5 10.5 0.5 L0 15.5 L-10.5 0.5 C-10.5 -6.5 -6.5 -12 0 -12Z" fill="${color}"/></g></svg>`;
+  const down = `<svg width="16" height="14" viewBox="0 0 16 14"><path d="M3 11 L3 3 L13 3 L13 11" fill="none" stroke="${P.trapped}" stroke-width="2"/></svg>`;
+  const up = `<svg width="16" height="14" viewBox="0 0 16 14"><path d="M3 3 L8 11 L13 3" fill="none" stroke="${P.trapped}" stroke-width="2"/></svg>`;
+  const dot = c => `<span class="lg-dot" style="background:${c}"></span>`;
+  const dash = c => `<span class="lg-dash" style="border-top-color:${c}"></span>`;
+  const item = (icon, label) => `<span class="legend-item">${icon}<span>${label}</span></span>`;
+
+  $('legend').innerHTML = [
+    item(pick(P.dwps, 0), t('lgDwps')),
+    item(pick(P.uwps, 180), t('lgUwps')),
+    item(down, t('lgDown')),
+    item(up, t('lgUp')),
+    item(dot(P.escape), t('lgEsc')),
+    item(dot(P.trapped), t('lgTrap')),
+    item(dash(P.hop), t('lgHop')),
+    item(dash(P.sweep), t('lgSweep')),
+    item(`<span class="lg-rot" style="color:${P.slant}">↻</span>`, t('lgSlant')),
+    item(`<span class="lg-slur" style="color:${P.legato}">⌒</span>`, t('lgLegato')),
+  ].join('');
+}
+
+/* ---------- wiring ---------- */
+function refresh() {
+  renderLegend();
+  renderSequence();
+  highlightFretboard();
+
+  if (!notes.length) {
+    $('summary').innerHTML = `<p class="msg info">${t('addNotes')}</p>`;
+    $('tab').innerHTML = `<p class="muted">${t('addNotesPlan')}</p>`;
+    return;
+  }
+
+  const result = solve(notes, {
+    allowEconomy: $('economy').checked,
+    allowSlantChange: $('slantChange').checked,
+  });
+
+  if (!result) {
+    $('summary').innerHTML = `<p class="msg warn">${t('noSolution')}</p>`;
+    $('tab').innerHTML = '';
+    return;
+  }
+
+  renderSummary(result);
+  $('tab').innerHTML = renderTab(result);
+}
+
+function applyLang(paint = true) {
+  document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
+  $('lang').textContent = lang === 'en' ? '中文' : 'EN';
+  $('lang').title = t('langTitle');
+  document.title = t('title');
+  if (paint) refresh();
+}
+
+function applyTheme(paint = true) {
+  document.documentElement.dataset.theme = theme;
+  $('theme').textContent = theme === 'dark' ? '☀' : '☾';
+  $('theme').title = t('themeTitle');
+  if (paint) refresh();
+}
+
+function loadExample(kind) {
+  notes = [];
+  if (kind === 'asc') {
+    for (const s of [6, 5, 4]) for (const f of [5, 7, 8]) notes.push({ string: s, fret: f, legato: false });
+  } else {
+    for (const s of [1, 2, 3]) for (const f of [8, 7, 5]) notes.push({ string: s, fret: f, legato: false });
+  }
+  refresh();
+}
+
+buildFretboard();
+applyLang(false);
+applyTheme(false);
+refresh();
+
+$('ex-asc').addEventListener('click', () => loadExample('asc'));
+$('ex-desc').addEventListener('click', () => loadExample('desc'));
+$('clear').addEventListener('click', () => { notes = []; refresh(); });
+$('economy').addEventListener('change', refresh);
+$('slantChange').addEventListener('change', refresh);
+$('theme').addEventListener('click', () => {
+  theme = theme === 'dark' ? 'light' : 'dark';
+  store.set('pp-theme', theme);
+  applyTheme(true);
+});
+$('lang').addEventListener('click', () => {
+  lang = lang === 'en' ? 'zh' : 'en';
+  store.set('pp-lang', lang);
+  applyLang(true);
+});
+</script>
+</body>
+</html>
