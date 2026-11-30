@@ -28,7 +28,7 @@
 | 绿色品号 | escape 后的音（换弦免费） |
 | 灰色品号 | trapped |
 | 红色虚线 `hop` | 这次换弦需要 hop |
-| 蓝色虚线 `sweep` | 顺扫方向的经济换弦 |
+| 蓝色虚线 `sweep` | 顺扫方向、相邻弦的经济换弦 |
 | 橙色 `↻` | 换 slant |
 | 紫色 `legato` / 弧线 | 不拨弦的 hammer-on / pull-off |
 
@@ -36,9 +36,9 @@
 
 - 换弦落在 **escape stroke** 之后 → 免费。
 - 否则 → **hop**。
-- **Economy**：同方向、顺扫方向的换弦 → 免费 sweep（跨弦数只作 tie-break）。
+- **Economy**：只有同方向、**相邻**弦的换弦 → 免费 sweep；跨弦视为 trapped → 算 hop。
 - **Legato** 不消耗拨弦，可以改变后续拨弦的奇偶，从而改变哪里是 escape。
-- 目标函数是字典序：**hop 最少 → 换 slant 最少 → 跨弦数最少 → 起始偏好（D + DWPS）**。
+- 目标函数是字典序：**hop 最少 → 换 slant 最少 → 起始偏好（D + DWPS）**。
 
 **不建模**：double escape（DBX）、零度倾斜、string hopping 本身。所以它给出的“最优”是这套两倾斜单逃逸模型内的最优，通常会落到 economy 或 2-way pickslanting 的解上。
 

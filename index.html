@@ -2,7 +2,8 @@
 <html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d1016">
 <title>Pickslant Planner</title>
 <style>
   :root{
@@ -35,8 +36,11 @@
     background:radial-gradient(1200px 650px at 18% -12%,var(--glow) 0%,var(--bg) 58%);
     color:var(--text);
     font:14px/1.55 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
-    min-height:100vh; padding-bottom:40px;
+    min-height:100vh;
+    padding-bottom:calc(40px + env(safe-area-inset-bottom,0px));
+    -webkit-text-size-adjust:100%;
   }
+  button,.fb-cell{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
   header{max-width:1180px;margin:0 auto;padding:26px 24px 6px;display:flex;
     align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap}
   .brand{min-width:0}
@@ -45,15 +49,15 @@
   .top-controls{display:flex;gap:6px;flex:0 0 auto;padding-top:2px}
   main{max-width:1180px;margin:0 auto;padding:14px 24px;display:grid;
     grid-template-columns:minmax(0,1.25fr) minmax(300px,.75fr);gap:16px}
-  @media (max-width:880px){main{grid-template-columns:1fr}}
+  @media (max-width:880px){main{grid-template-columns:minmax(0,1fr)}}
   .panel{background:linear-gradient(180deg,var(--panel),var(--panel2));
-    border:1px solid var(--line);border-radius:14px;padding:16px}
+    border:1px solid var(--line);border-radius:14px;padding:16px;min-width:0}
   .output{grid-column:1 / -1}
   h2{margin:0 0 12px;font-size:12px;text-transform:uppercase;letter-spacing:.14em;
     color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:8px}
   .muted{color:var(--muted)}
   .small{font-size:11px;text-transform:none;letter-spacing:0}
-  .fb-scroll{overflow-x:auto;padding-bottom:6px}
+  .fb-scroll{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
   .fb-grid{display:grid;grid-template-columns:54px repeat(16,30px);gap:3px;align-items:center;min-width:max-content}
   .fb-head{font-size:10px;text-align:center;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .fb-label{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
@@ -88,14 +92,14 @@
     margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
   .summary{margin-top:14px}
   .stat-row{display:flex;gap:8px}
-  .stat{flex:1;background:var(--chip-bg);border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
+  .stat{flex:1;min-width:0;background:var(--chip-bg);border:1px solid var(--line);border-radius:10px;padding:9px;text-align:center}
   .stat b{display:block;font-size:22px;line-height:1.1}
   .stat span{font-size:11px;color:var(--muted)}
   .msg{margin:10px 0 0;font-size:12.5px}
   .msg.ok{color:var(--green)}
   .msg.warn{color:var(--red)}
   .msg.info{color:var(--muted)}
-  #tab{overflow-x:auto}
+  #tab{overflow-x:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
   #tab svg{display:block;max-width:none}
   .legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;color:var(--muted);font-size:12px}
   .legend-item{display:flex;align-items:center;gap:6px}
@@ -108,6 +112,31 @@
   details summary{cursor:pointer;color:var(--text);font-weight:600}
   details ul{margin:8px 0 0;padding-left:18px}
   details li{margin:3px 0}
+  .scroll-hint{display:none;font-size:11px;color:var(--muted);margin:0 0 8px}
+  @media (max-width:640px){
+    header{padding:18px 14px 4px;gap:8px}
+    h1{font-size:20px}
+    .top-controls{width:100%;justify-content:flex-end}
+    main{padding:10px 12px;gap:12px}
+    .panel{padding:13px;border-radius:12px}
+    .fb-grid{grid-template-columns:46px repeat(16,32px);gap:2px}
+    .fb-cell{width:32px;height:28px}
+    .fb-label{font-size:10px}
+    #sequence li{padding:5px 5px 5px 7px}
+    .legato-btn,.del-btn{width:28px;height:28px;font-size:12px}
+    button.ghost{padding:7px 10px;font-size:12px}
+    input[type=checkbox]{width:18px;height:18px}
+    .settings label{padding:10px 0}
+    .stat b{font-size:20px}
+    .stat span{font-size:10px}
+    .scroll-hint{display:block}
+    .legend{font-size:11px;gap:7px 12px}
+  }
+  @media (max-width:380px){
+    .fb-grid{grid-template-columns:42px repeat(16,30px)}
+    .fb-cell{width:30px;height:26px}
+    .stat span{font-size:9px}
+  }
 </style>
 </head>
 <body>
@@ -127,6 +156,7 @@
   <section class="panel">
     <h2><span data-i18n="fretboard">Fretboard</span> <span class="muted small" data-i18n="fretboardHint">click to append · 6th = bottom</span></h2>
     <div class="fb-scroll"><div id="fretboard"></div></div>
+    <div class="scroll-hint" data-i18n="scrollHint">← swipe to see more →</div>
 
     <div class="seq-head">
       <h2 data-i18n="sequence">Sequence</h2>
@@ -153,6 +183,7 @@
   <section class="panel output">
     <h2 data-i18n="plan">Plan</h2>
     <div id="tab"></div>
+    <div class="scroll-hint" data-i18n="scrollHint">← swipe to see more →</div>
     <div id="legend" class="legend"></div>
   </section>
 </main>
@@ -164,7 +195,7 @@
       <li data-i18n-html="how1"><b>DWPS</b> = pick tip toward the 6th string → the <b>upstroke</b> escapes.</li>
       <li data-i18n-html="how2"><b>UWPS</b> = pick tip toward the 1st string → the <b>downstroke</b> escapes.</li>
       <li data-i18n-html="how3">A string change is <b>free</b> if it happens right after an escape stroke.</li>
-      <li data-i18n-html="how4"><b>Economy:</b> a same-direction string change in the sweep direction is a free sweep (small rake penalty for skips).</li>
+      <li data-i18n-html="how4"><b>Economy:</b> a same-direction change to an <b>adjacent</b> string in the sweep direction is a free sweep. Skipping strings keeps the pick trapped → hop.</li>
       <li data-i18n-html="how5"><b>Trapped</b> string change = one <b>hop</b>.</li>
       <li data-i18n-html="how6"><b>Legato</b> notes consume no pick stroke and can bridge string changes for free.</li>
       <li data-i18n-html="how7">Objective: minimize hops → then slant changes → then skipped strings.</li>
@@ -197,6 +228,7 @@ const I18N = {
     addNotesPlan: 'Add some notes to see the plan.',
     noSolution: 'No valid solution with the current rules.',
     noNotes: 'No notes yet — click the fretboard.',
+    scrollHint: '← swipe to see more →',
     legatoToggle: 'toggle legato (hammer/pull)',
     firstPicked: 'first note must be picked',
     remove: 'remove',
@@ -209,7 +241,7 @@ const I18N = {
     how1: '<b>DWPS</b> = pick tip toward the 6th string → the <b>upstroke</b> escapes.',
     how2: '<b>UWPS</b> = pick tip toward the 1st string → the <b>downstroke</b> escapes.',
     how3: 'A string change is <b>free</b> if it happens right after an escape stroke.',
-    how4: '<b>Economy:</b> a same-direction string change in the sweep direction is a free sweep (small rake penalty for skips).',
+    how4: '<b>Economy:</b> a same-direction change to an <b>adjacent</b> string in the sweep direction is a free sweep. Skipping strings keeps the pick trapped → hop.',
     how5: '<b>Trapped</b> string change = one <b>hop</b>.',
     how6: '<b>Legato</b> notes consume no pick stroke and can bridge string changes for free.',
     how7: 'Objective: minimize hops → then slant changes → then skipped strings.',
@@ -240,6 +272,7 @@ const I18N = {
     addNotesPlan: '添加音符后这里会显示方案。',
     noSolution: '当前规则下无解。',
     noNotes: '还没有音符 — 点击指板添加。',
+    scrollHint: '← 左右滑动查看更多 →',
     legatoToggle: '切换 legato（hammer-on / pull-off）',
     firstPicked: '第一个音必须是 picked',
     remove: '删除',
@@ -252,7 +285,7 @@ const I18N = {
     how1: '<b>DWPS</b>：拨片尖朝 6 弦 → <b>上拨</b> escape。',
     how2: '<b>UWPS</b>：拨片尖朝 1 弦 → <b>下拨</b> escape。',
     how3: '换弦如果紧跟在 escape stroke 之后，就<b>免费</b>。',
-    how4: '<b>经济扫拨：</b>同方向、顺扫方向的换弦是免费 sweep（跨弦只作小惩罚）。',
+    how4: '<b>经济扫拨：</b>只有同方向、<b>相邻</b>弦的换弦才是免费 sweep；跨弦会 trap → 算 hop。',
     how5: '<b>Trapped</b> 换弦 = 一次<b>跳弦</b>。',
     how6: '<b>Legato</b> 不消耗拨弦，还能免费跨弦。',
     how7: '目标：先最少跳弦 → 再最少换 slant → 再最少跨弦。',
@@ -315,7 +348,6 @@ function solve(list, settings = {}) {
     if (!b) return true;
     if (a.hops   !== b.hops)   return a.hops   < b.hops;
     if (a.slants !== b.slants) return a.slants < b.slants;
-    if (a.skips  !== b.skips)  return a.skips  < b.skips;
     return a.bias < b.bias;
   };
 
@@ -326,7 +358,7 @@ function solve(list, settings = {}) {
 
       if (i === 0) {
         cur[key] = {
-          hops: 0, slants: 0, skips: 0,
+          hops: 0, slants: 0,
           bias: (s === 'U' ? 1 : 0) + (p === 'UWPS' ? 1 : 0),
           prev: null, hop: false, slantChange: false, stroke: s, slant: p,
         };
@@ -338,7 +370,7 @@ function solve(list, settings = {}) {
         const prev = dp[i - 1][s0 + '|' + p0];
         if (!prev) continue;
 
-        let hop = false, slantChange = false, skips = 0;
+        let hop = false, slantChange = false;
 
         if (p !== p0) {
           if (!allowSlantChange) continue;
@@ -358,9 +390,11 @@ function solve(list, settings = {}) {
             // Same direction across strings = sweep / economy.
             if (!allowEconomy) continue;
             if (zone0 === 'ABOVE') continue;         // can't sweep again after escaping
+            // A clean sweep crosses exactly ONE adjacent string in the sweep direction.
+            // Skipping strings (or going against the grain) keeps the pick trapped -> hop.
+            const adjacent = Math.abs(ds) === 1;
             const natural = (s === 'D' && ds < 0) || (s === 'U' && ds > 0);
-            if (!natural) hop = true;                // sweep against the grain = hop
-            else skips = Math.max(0, Math.abs(ds) - 1);
+            if (!adjacent || !natural) hop = true;
           } else {
             // Alternate stroke across strings: free only if the pick already escaped.
             if (zone0 === 'BELOW') hop = true;
@@ -370,7 +404,6 @@ function solve(list, settings = {}) {
         const cand = {
           hops: prev.hops + (hop ? 1 : 0),
           slants: prev.slants + (slantChange ? 1 : 0),
-          skips: prev.skips + skips,
           bias: prev.bias,
           prev: s0 + '|' + p0,
           hop, slantChange, stroke: s, slant: p,
@@ -525,9 +558,13 @@ function renderTab(result) {
   const n = ns.length;
   if (!n) return `<p class="muted">${t('addNotesPlan')}</p>`;
 
-  const step = 52, left = 70, top = 92, gap = 19;
-  const width = left + n * step + 30;
-  const height = top + 5 * gap + 34;
+  const compact = !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+  const step = compact ? 44 : 52;
+  const left = compact ? 56 : 70;
+  const top = compact ? 84 : 92;
+  const gap = compact ? 17 : 19;
+  const width = left + n * step + (compact ? 16 : 30);
+  const height = top + 5 * gap + (compact ? 26 : 34);
 
   const p = [];
   p.push(`<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">`);
@@ -686,6 +723,8 @@ function applyTheme(paint = true) {
   document.documentElement.dataset.theme = theme;
   $('theme').textContent = theme === 'dark' ? '☀' : '☾';
   $('theme').title = t('themeTitle');
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = theme === 'dark' ? '#0d1016' : '#f4f7fb';
   if (paint) refresh();
 }
 
@@ -718,6 +757,12 @@ $('lang').addEventListener('click', () => {
   lang = lang === 'en' ? 'zh' : 'en';
   store.set('pp-lang', lang);
   applyLang(true);
+});
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(refresh, 150);
 });
 </script>
 </body>
