@@ -801,11 +801,16 @@ function pickSVG(slant, w = 12, h = 15) {
   return `<svg width="${w}" height="${h}" viewBox="-12 -14 24 28" style="vertical-align:-2px"><g transform="rotate(${rot})"><path d="M0 -12 C6.5 -12 10.5 -6.5 10.5 0.5 L0 15.5 L-10.5 0.5 C-10.5 -6.5 -6.5 -12 0 -12Z" fill="${color}"/></g></svg>`;
 }
 
-function flatPick(cx, cy, slant) {
+function flatPick(tipX, tipY, slant) {
   const P = PALETTE[theme];
   const color = slant === 'DWPS' ? P.dwps : P.uwps;
   const angle = slant === 'DWPS' ? 45 : -45;
   const tipSign = slant === 'DWPS' ? 1 : -1;
+  // Place the pointed tip exactly on the string, so the body sits off to one side
+  // as if the pick is cocked and ready to strike (not centred on the string).
+  const rad = angle * Math.PI / 180;
+  const cx = tipX - tipSign * 20 * Math.cos(rad);
+  const cy = tipY - tipSign * 20 * Math.sin(rad);
   return `<g transform="translate(${cx} ${cy}) rotate(${angle}) scale(${tipSign} 1)">
     <path d="M-20 0 C-20 -4 -13 -4 -7 -4 L13 -2.8 L20 0 L13 2.8 L-7 4 C-13 4 -20 4 -20 0 Z"
       fill="${color}" stroke="rgba(0,0,0,.4)" stroke-width="1"/>
