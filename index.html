@@ -172,6 +172,21 @@
   .state-behavior.trap{color:var(--red)}
   @media (max-width:900px){.states{grid-template-columns:repeat(2,minmax(0,1fr))}}
   @media (max-width:430px){.states{grid-template-columns:1fr}}
+  .export-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:6px}
+  .export-field{display:flex;flex-direction:column;gap:4px;font-size:11px;color:var(--muted);min-width:0}
+  .export-field select,.export-field input[type=number]{background:var(--chip-bg);border:1px solid var(--line);
+    color:var(--text);border-radius:7px;padding:7px 8px;font-size:13px;min-width:0;width:100%}
+  .export-field input[type=range]{width:100%;accent-color:var(--accent)}
+  .export-weight output{font-family:ui-monospace,monospace;font-size:12px;color:var(--text)}
+  .export-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
+  #exportBtn{appearance:none;background:#2563eb;border:1px solid transparent;color:#fff;border-radius:8px;
+    padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer}
+  #exportBtn:hover{filter:brightness(1.08)}
+  .export-hint{margin:8px 0}
+  .export-preview{margin-top:6px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#fff;max-width:560px}
+  .export-preview svg{display:block;width:100%;height:auto}
+  @media (max-width:700px){.export-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media (max-width:430px){.export-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -246,6 +261,51 @@
   </section>
 
   <section class="panel output">
+    <h2 data-i18n="exportTitle">Export image</h2>
+    <div class="export-grid">
+      <label class="export-field">
+        <span data-i18n="preset">Preset</span>
+        <select id="exportPreset">
+          <option value="label" data-i18n="presetLabel">50 × 30 mm (label)</option>
+          <option value="a4" data-i18n="presetA4">A4 portrait (210 × 297 mm)</option>
+          <option value="a4l" data-i18n="presetA4L">A4 landscape (297 × 210 mm)</option>
+          <option value="custom" data-i18n="presetCustom">Custom</option>
+        </select>
+      </label>
+      <label class="export-field">
+        <span data-i18n="widthMm">Width (mm)</span>
+        <input id="exportW" type="number" min="10" max="1000" step="1" value="50">
+      </label>
+      <label class="export-field">
+        <span data-i18n="heightMm">Height (mm)</span>
+        <input id="exportH" type="number" min="10" max="1000" step="1" value="30">
+      </label>
+      <label class="export-field">
+        <span data-i18n="colorMode">Ink</span>
+        <select id="exportColor">
+          <option value="bw" data-i18n="bwInk">Black &amp; white</option>
+          <option value="color" data-i18n="colorInk">Color</option>
+        </select>
+      </label>
+      <label class="export-field">
+        <span data-i18n="dpiLabel">DPI</span>
+        <input id="exportDpi" type="number" min="72" max="1200" step="1" value="300">
+      </label>
+      <label class="export-field export-weight">
+        <span data-i18n="lineWeight">Line weight</span>
+        <input id="exportWeight" type="range" min="1" max="4" step="0.25" value="2">
+        <output id="exportWeightOut">0.30 mm</output>
+      </label>
+    </div>
+    <div class="export-actions">
+      <button id="exportBtn" data-i18n="exportPng">Export PNG</button>
+      <span id="exportStatus" class="muted small"></span>
+    </div>
+    <p class="muted small export-hint" data-i18n="exportHint">Preview is scaled; the PNG uses the selected DPI.</p>
+    <div id="exportPreview" class="export-preview"></div>
+  </section>
+
+  <section class="panel output">
     <h2 data-i18n="statesTitle">Pick states — end-on view</h2>
     <p class="muted small states-sub" data-i18n="statesSub">Looking from fret 1 toward 12; the view plane is perpendicular to the strings.</p>
     <div id="states" class="states"></div>
@@ -294,6 +354,27 @@ const I18N = {
     statesTitle: 'Pick states — end-on view',
     statesSub: 'Looking from fret 1 toward 12; the view plane is perpendicular to the strings.',
     statesFoot: 'Strings run left (1st) to right (6th); up = escape, down = trapped. The flattened pick is the edge-on face, rotated to stay perpendicular to the stroke.',
+    exportTitle: 'Export image',
+    preset: 'Preset',
+    presetLabel: '50 × 30 mm (label)',
+    presetA4: 'A4 portrait (210 × 297 mm)',
+    presetA4L: 'A4 landscape (297 × 210 mm)',
+    presetCustom: 'Custom',
+    widthMm: 'Width (mm)',
+    heightMm: 'Height (mm)',
+    colorMode: 'Ink',
+    colorInk: 'Color',
+    bwInk: 'Black & white',
+    dpiLabel: 'DPI',
+    lineWeight: 'Line weight',
+    exportPng: 'Export PNG',
+    exportHint: 'Preview is scaled; the PNG uses the selected DPI.',
+    exporting: 'Exporting…',
+    exportDone: 'Saved',
+    exportFailed: 'Export failed',
+    shortTitle: 'Pickslant',
+    expHop: 'hop',
+    expSlant: 'slant',
     stateEscape: 'escapes → free string change',
     stateTrapped: 'trapped → needs a hop',
     zoneTrap: 'trapped',
@@ -350,6 +431,27 @@ const I18N = {
     statesTitle: '拨片状态 —— 沿弦视角',
     statesSub: '从 1 品往 12 品看；视平面与琴弦垂直。',
     statesFoot: '弦从左到右是 1→6；上方 escape、下方 trapped。压扁的拨片是侧面看到的拨片，旋转到与运动方向垂直。',
+    exportTitle: '导出图片',
+    preset: '尺寸',
+    presetLabel: '50 × 30 mm（便签）',
+    presetA4: 'A4 竖版（210 × 297 mm）',
+    presetA4L: 'A4 横版（297 × 210 mm）',
+    presetCustom: '自定义',
+    widthMm: '宽（mm）',
+    heightMm: '高（mm）',
+    colorMode: '墨色',
+    colorInk: '彩色',
+    bwInk: '黑白',
+    dpiLabel: 'DPI',
+    lineWeight: '线宽',
+    exportPng: '导出 PNG',
+    exportHint: '预览会缩放；PNG 按所选 DPI 输出。',
+    exporting: '正在导出…',
+    exportDone: '已保存',
+    exportFailed: '导出失败',
+    shortTitle: '拨片',
+    expHop: '跳弦',
+    expSlant: 'slant',
     stateEscape: 'escape → 换弦免费',
     stateTrapped: 'trapped → 需要 hop',
     zoneTrap: 'trapped',
@@ -391,13 +493,13 @@ const PALETTE = {
     stringLine: '#2a3342', stringLabel: '#8b96a8', guide: '#232c3a',
     noteBg: '#0f141c', escape: '#4ade80', trapped: '#9aa6b8',
     dwps: '#38bdf8', uwps: '#fb923c', hop: '#f87171', sweep: '#38bdf8',
-    slant: '#fb923c', legato: '#c084fc', legatoBg: '#161226',
+    slant: '#fb923c', legato: '#c084fc', legatoBg: '#161226', badgeBg: '#241708',
   },
   light: {
     stringLine: '#d7deea', stringLabel: '#5c687a', guide: '#e2e8f2',
     noteBg: '#ffffff', escape: '#16a34a', trapped: '#5c687a',
     dwps: '#0284c7', uwps: '#ea580c', hop: '#dc2626', sweep: '#0284c7',
-    slant: '#ea580c', legato: '#7c3aed', legatoBg: '#f5edff',
+    slant: '#ea580c', legato: '#7c3aed', legatoBg: '#f5edff', badgeBg: '#fff3e6',
   },
 };
 
@@ -606,6 +708,7 @@ function solve(list, settings = {}) {
 /* ---------- UI ---------- */
 const STRING_NAMES = ['e', 'B', 'G', 'D', 'A', 'E'];
 let notes = [];
+let lastResult = null;
 
 const $ = id => document.getElementById(id);
 
@@ -668,33 +771,36 @@ function renderSequence() {
 }
 
 /* ---------- SVG ---------- */
-function pickIcon(cx, cy, slant, scale = 1) {
-  const P = PALETTE[theme];
+function pickIcon(cx, cy, slant, scale = 1, weight = 1, palette = null) {
+  const P = palette || PALETTE[theme];
   const tipDown = slant === 'DWPS';
   const color = tipDown ? P.dwps : P.uwps;
   const rot = tipDown ? 0 : 180;
   return `<g transform="translate(${cx} ${cy}) rotate(${rot}) scale(${scale})">
     <path d="M0 -12 C6.5 -12 10.5 -6.5 10.5 0.5 L0 15.5 L-10.5 0.5 C-10.5 -6.5 -6.5 -12 0 -12 Z"
-      fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+      fill="${color}" stroke="rgba(0,0,0,.35)" stroke-width="${weight}"/>
   </g>`;
 }
 
-function strokeGlyph(cx, cy, stroke, color) {
+function strokeGlyph(cx, cy, stroke, color, weight = 1) {
   if (stroke === 'D') {
     return `<path d="M${cx - 7} ${cy + 5} L${cx - 7} ${cy - 3} L${cx + 7} ${cy - 3} L${cx + 7} ${cy + 5}"
-      fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+      fill="none" stroke="${color}" stroke-width="${2 * weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
   }
   return `<path d="M${cx - 7} ${cy - 5} L${cx} ${cy + 5} L${cx + 7} ${cy - 5}"
-    fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>`;
+    fill="none" stroke="${color}" stroke-width="${2 * weight}" stroke-linecap="round" stroke-linejoin="round"/>`;
 }
 
-function renderTab(result) {
-  const P = PALETTE[theme];
+function tabInner(result, opts = {}) {
+  const P = opts.palette || PALETTE[theme];
+  const weight = opts.weight || 1;
   const ns = result.notes;
   const n = ns.length;
-  if (!n) return `<p class="muted">${t('addNotesPlan')}</p>`;
+  if (!n) return { html: '', width: 0, height: 0 };
 
-  const compact = !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
+  const compact = opts.compact !== undefined
+    ? opts.compact
+    : !!(window.matchMedia && window.matchMedia('(max-width: 640px)').matches);
   const step = compact ? 44 : 52;
   const left = compact ? 56 : 70;
   const top = compact ? 84 : 92;
@@ -703,12 +809,11 @@ function renderTab(result) {
   const height = top + 5 * gap + (compact ? 26 : 34);
 
   const p = [];
-  p.push(`<svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">`);
 
   // strings
   for (let s = 1; s <= 6; s++) {
     const y = top + (s - 1) * gap;
-    p.push(`<line x1="${left - 12}" y1="${y}" x2="${width - 18}" y2="${y}" stroke="${P.stringLine}"/>`);
+    p.push(`<line x1="${left - 12}" y1="${y}" x2="${width - 18}" y2="${y}" stroke="${P.stringLine}" stroke-width="${1 * weight}"/>`);
     p.push(`<text x="${left - 50}" y="${y + 4}" fill="${P.stringLabel}" font-size="11">${s} ${STRING_NAMES[s - 1]}</text>`);
   }
 
@@ -717,10 +822,10 @@ function renderTab(result) {
     const x = left + i * step + step / 2;
     const y = top + (note.string - 1) * gap;
 
-    p.push(`<line x1="${x}" y1="64" x2="${x}" y2="${y - 11}" stroke="${P.guide}" stroke-dasharray="2 3"/>`);
+    p.push(`<line x1="${x}" y1="64" x2="${x}" y2="${y - 11}" stroke="${P.guide}" stroke-width="${1 * weight}" stroke-dasharray="2 3"/>`);
 
     if (note.legato) {
-      p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.legatoBg}" stroke="${P.legato}"/>`);
+      p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.legatoBg}" stroke="${P.legato}" stroke-width="${1 * weight}"/>`);
       p.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${P.legato}" font-size="14" font-weight="700">${note.fret}</text>`);
       p.push(`<text x="${x}" y="34" text-anchor="middle" fill="${P.legato}" font-size="10">${t('svgLegato')}</text>`);
       if (note.hop) {
@@ -731,8 +836,8 @@ function renderTab(result) {
       const color = isEsc ? P.escape : P.trapped;
       p.push(`<rect x="${x - 14}" y="${y - 11}" width="28" height="22" rx="5" fill="${P.noteBg}"/>`);
       p.push(`<text x="${x}" y="${y + 5}" text-anchor="middle" fill="${color}" font-size="14" font-weight="700">${note.fret}</text>`);
-      p.push(pickIcon(x, 26, note.slant));
-      p.push(strokeGlyph(x, 54, note.stroke, isEsc ? P.escape : P.trapped));
+      p.push(pickIcon(x, 26, note.slant, 1, weight, P));
+      p.push(strokeGlyph(x, 54, note.stroke, isEsc ? P.escape : P.trapped, weight));
     }
   });
 
@@ -744,7 +849,7 @@ function renderTab(result) {
     const xb = left + i * step + step / 2;
     const ya = top + (a.string - 1) * gap - 12;
     const yb = top + (b.string - 1) * gap - 12;
-    p.push(`<path d="M${xa + 12} ${ya} Q${(xa + xb) / 2} ${Math.min(ya, yb) - 16} ${xb - 12} ${yb}" fill="none" stroke="${P.legato}" stroke-width="1.5"/>`);
+    p.push(`<path d="M${xa + 12} ${ya} Q${(xa + xb) / 2} ${Math.min(ya, yb) - 16} ${xb - 12} ${yb}" fill="none" stroke="${P.legato}" stroke-width="${1.5 * weight}"/>`);
     const label = b.fret > a.fret ? 'h' : b.fret < a.fret ? 'p' : '';
     if (label) p.push(`<text x="${(xa + xb) / 2}" y="${Math.min(ya, yb) - 18}" text-anchor="middle" fill="${P.legato}" font-size="10">${label}</text>`);
   }
@@ -762,23 +867,29 @@ function renderTab(result) {
       const mx = (xa + xb) / 2, my = (ya + yb) / 2;
 
       if (b.hop) {
-        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.hop}" stroke-width="2" stroke-dasharray="3 3"/>`);
+        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.hop}" stroke-width="${2 * weight}" stroke-dasharray="3 3"/>`);
         p.push(`<text x="${mx}" y="${my - 5}" text-anchor="middle" fill="${P.hop}" font-size="10">${t('svgHop')}</text>`);
       } else if (a.stroke === b.stroke && a.string !== b.string) {
-        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.sweep}" stroke-width="1.5" stroke-dasharray="2 3" opacity=".8"/>`);
+        p.push(`<line x1="${xa + 14}" y1="${ya}" x2="${xb - 14}" y2="${yb}" stroke="${P.sweep}" stroke-width="${1.5 * weight}" stroke-dasharray="2 3" opacity=".8"/>`);
         p.push(`<text x="${mx}" y="${my - 5}" text-anchor="middle" fill="${P.sweep}" font-size="9">${t('svgSweep')}</text>`);
       }
       if (b.slantChange) {
-        p.push(`<circle cx="${mx}" cy="26" r="8" fill="${theme === 'dark' ? '#241708' : '#fff3e6'}" stroke="${P.slant}" stroke-width="1.2"/>`);
+        p.push(`<circle cx="${mx}" cy="26" r="8" fill="${P.badgeBg}" stroke="${P.slant}" stroke-width="${1.2 * weight}"/>`);
         p.push(`<text x="${mx}" y="30" text-anchor="middle" fill="${P.slant}" font-size="11">↻</text>`);
       }
     }
     lastPicked = i;
   }
 
-  p.push('</svg>');
-  return p.join('');
+  return { html: p.join(''), width, height };
 }
+
+function renderTab(result) {
+  if (!result.notes.length) return `<p class="muted">${t('addNotesPlan')}</p>`;
+  const inner = tabInner(result, { palette: PALETTE[theme], weight: 1 });
+  return `<svg viewBox="0 0 ${inner.width} ${inner.height}" width="${inner.width}" height="${inner.height}" xmlns="http://www.w3.org/2000/svg" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">${inner.html}</svg>`;
+}
+
 
 function renderSummary(result) {
   const el = $('summary');
@@ -913,6 +1024,147 @@ function renderStates() {
   }).join('');
 }
 
+/* ---------- export ---------- */
+const EXPORT_PALETTE = {
+  color: {
+    stringLine: '#333333', stringLabel: '#444444', guide: '#b9c0ca',
+    noteBg: '#ffffff', escape: '#0a7a3a', trapped: '#555555',
+    dwps: '#0b6fa4', uwps: '#c2410c', hop: '#c0392b', sweep: '#0b6fa4',
+    slant: '#c2410c', legato: '#6b21a8', legatoBg: '#f5edff', badgeBg: '#ffffff',
+  },
+  bw: {
+    stringLine: '#000000', stringLabel: '#000000', guide: '#999999',
+    noteBg: '#ffffff', escape: '#000000', trapped: '#666666',
+    dwps: '#000000', uwps: '#000000', hop: '#000000', sweep: '#000000',
+    slant: '#000000', legato: '#000000', legatoBg: '#ffffff', badgeBg: '#ffffff',
+  },
+};
+
+const PRESETS = { label: [50, 30], a4: [210, 297], a4l: [297, 210] };
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function exportOpts() {
+  return {
+    wmm: clamp(+$('exportW').value || 50, 10, 1000),
+    hmm: clamp(+$('exportH').value || 30, 10, 1000),
+    dpi: clamp(+$('exportDpi').value || 300, 72, 1200),
+    weight: clamp(+$('exportWeight').value || 2, 1, 4),
+    mode: $('exportColor').value === 'bw' ? 'bw' : 'color',
+  };
+}
+
+function renderExportSVG(result, opts) {
+  const mode = opts.mode === 'bw' ? 'bw' : 'color';
+  const dpi = opts.dpi || 300;
+  const wmm = opts.wmm || 50;
+  const hmm = opts.hmm || 30;
+  const weight = opts.weight || 2;
+  const P = EXPORT_PALETTE[mode];
+
+  let pxW = Math.max(1, Math.round(wmm / 25.4 * dpi));
+  let pxH = Math.max(1, Math.round(hmm / 25.4 * dpi));
+  const MAX = 8192;
+  if (pxW > MAX || pxH > MAX) {
+    const k = Math.min(MAX / pxW, MAX / pxH);
+    pxW = Math.max(1, Math.round(pxW * k));
+    pxH = Math.max(1, Math.round(pxH * k));
+  }
+
+  const dims = tabInner(result, { palette: P, weight: 1, compact: true });
+  if (!dims.width || !dims.height) return null;
+
+  const effDpi = Math.min(pxW / (wmm / 25.4), pxH / (hmm / 25.4));
+  const margin = Math.max(2, Math.round(Math.min(pxW, pxH) * 0.045));
+  const headPx = Math.max(9, Math.round(2.4 * effDpi / 25.4));
+  const headH = Math.round(headPx * 1.9);
+  const availW = Math.max(1, pxW - 2 * margin);
+  const availH = Math.max(1, pxH - 2 * margin - headH);
+  const scale = Math.max(0.01, Math.min(availW / dims.width, availH / dims.height));
+  const drawW = dims.width * scale;
+  const drawH = dims.height * scale;
+  const blockH = headH + drawH;
+  const blockTop = margin + Math.max(0, (pxH - 2 * margin - blockH) / 2);
+  const tx = (pxW - drawW) / 2;
+  const ty = blockTop + headH;
+
+  const lineMM = 0.15 * weight;
+  const stringPx = Math.max(1, lineMM * effDpi / 25.4);
+  const unitWeight = Math.min(40, stringPx / scale);
+
+  const inner = tabInner(result, { palette: P, weight: unitWeight, compact: true });
+  const title = esc(t('shortTitle'));
+  const summary = esc(`${result.hops} ${t('expHop')} · ${result.slantChanges} ${t('expSlant')}`);
+
+  const p = [];
+  p.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${pxH}" viewBox="0 0 ${pxW} ${pxH}" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">`);
+  p.push(`<rect width="${pxW}" height="${pxH}" fill="#ffffff"/>`);
+  p.push(`<text x="${margin}" y="${blockTop + headPx}" fill="${P.stringLabel}" font-size="${headPx}" font-weight="700">${title}</text>`);
+  p.push(`<text x="${pxW - margin}" y="${blockTop + headPx}" text-anchor="end" fill="${P.stringLabel}" font-size="${Math.round(headPx * 0.78)}">${summary}</text>`);
+  p.push(`<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale.toFixed(4)})">${inner.html}</g>`);
+  p.push('</svg>');
+  return { svg: p.join(''), pxW, pxH, lineMM };
+}
+
+function updateExportPreview() {
+  const box = $('exportPreview');
+  const status = $('exportStatus');
+  const weightOut = $('exportWeightOut');
+  if (weightOut) weightOut.textContent = (0.15 * (+$('exportWeight').value)).toFixed(2) + ' mm';
+  if (!lastResult || !lastResult.notes.length) {
+    box.innerHTML = `<p class="muted small" style="padding:12px">${t('addNotesPlan')}</p>`;
+    status.textContent = '';
+    return;
+  }
+  const out = renderExportSVG(lastResult, exportOpts());
+  if (!out) { box.innerHTML = ''; status.textContent = ''; return; }
+  box.innerHTML = out.svg;
+  status.textContent = `${out.pxW} × ${out.pxH} px · ${out.lineMM.toFixed(2)} mm`;
+}
+
+function exportPNG() {
+  if (!lastResult || !lastResult.notes.length) {
+    $('exportStatus').textContent = t('addNotes');
+    return;
+  }
+  const opts = exportOpts();
+  const out = renderExportSVG(lastResult, opts);
+  if (!out) return;
+  $('exportStatus').textContent = t('exporting');
+
+  const blob = new Blob([out.svg], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const img = new Image();
+  img.onload = () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = out.pxW;
+    canvas.height = out.pxH;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, out.pxW, out.pxH);
+    ctx.drawImage(img, 0, 0, out.pxW, out.pxH);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(b => {
+      if (!b) { $('exportStatus').textContent = t('exportFailed'); return; }
+      const a = document.createElement('a');
+      const aUrl = URL.createObjectURL(b);
+      a.href = aUrl;
+      a.download = `pickslant-${opts.wmm}x${opts.hmm}mm-${opts.dpi}dpi-${opts.mode}.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(aUrl), 2000);
+      $('exportStatus').textContent = t('exportDone');
+    }, 'image/png');
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    $('exportStatus').textContent = t('exportFailed');
+  };
+  img.src = url;
+}
+
 /* ---------- wiring ---------- */
 function refresh() {
   renderLegend();
@@ -921,8 +1173,10 @@ function refresh() {
   highlightFretboard();
 
   if (!notes.length) {
+    lastResult = null;
     $('summary').innerHTML = `<p class="msg info">${t('addNotes')}</p>`;
     $('tab').innerHTML = `<p class="muted">${t('addNotesPlan')}</p>`;
+    updateExportPreview();
     return;
   }
 
@@ -934,13 +1188,17 @@ function refresh() {
   });
 
   if (!result) {
+    lastResult = null;
     $('summary').innerHTML = `<p class="msg warn">${t('noSolution')}</p>`;
     $('tab').innerHTML = '';
+    updateExportPreview();
     return;
   }
 
+  lastResult = result;
   renderSummary(result);
   $('tab').innerHTML = renderTab(result);
+  updateExportPreview();
 }
 
 function applyLang(paint = true) {
@@ -995,6 +1253,25 @@ $('lang').addEventListener('click', () => {
   store.set('pp-lang', lang);
   applyLang(true);
 });
+
+$('exportPreset').addEventListener('change', () => {
+  const v = $('exportPreset').value;
+  if (PRESETS[v]) {
+    $('exportW').value = PRESETS[v][0];
+    $('exportH').value = PRESETS[v][1];
+  }
+  updateExportPreview();
+});
+['exportW', 'exportH'].forEach(id => {
+  $(id).addEventListener('input', () => {
+    $('exportPreset').value = 'custom';
+    updateExportPreview();
+  });
+});
+$('exportColor').addEventListener('change', updateExportPreview);
+$('exportDpi').addEventListener('change', updateExportPreview);
+$('exportWeight').addEventListener('input', updateExportPreview);
+$('exportBtn').addEventListener('click', exportPNG);
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
