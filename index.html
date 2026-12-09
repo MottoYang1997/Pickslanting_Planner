@@ -177,6 +177,7 @@
   .export-field select,.export-field input[type=number]{background:var(--chip-bg);border:1px solid var(--line);
     color:var(--text);border-radius:7px;padding:7px 8px;font-size:13px;min-width:0;width:100%}
   .export-field input[type=range]{width:100%;accent-color:var(--accent)}
+  .export-weight{grid-column:1 / -1}
   .export-weight output{font-family:ui-monospace,monospace;font-size:12px;color:var(--text)}
   .export-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
   #exportBtn{appearance:none;background:#2563eb;border:1px solid transparent;color:#fff;border-radius:8px;
@@ -264,6 +265,14 @@
     <h2 data-i18n="exportTitle">Export image</h2>
     <div class="export-grid">
       <label class="export-field">
+        <span data-i18n="exportContent">Content</span>
+        <select id="exportContent">
+          <option value="tab" data-i18n="contentTab">Tab + picks</option>
+          <option value="left" data-i18n="contentLeft">Left-hand map</option>
+          <option value="right" data-i18n="contentRight">Right-hand picks</option>
+        </select>
+      </label>
+      <label class="export-field">
         <span data-i18n="preset">Preset</span>
         <select id="exportPreset">
           <option value="label" data-i18n="presetLabel">50 × 30 mm (label)</option>
@@ -289,11 +298,11 @@
       </label>
       <label class="export-field">
         <span data-i18n="dpiLabel">DPI</span>
-        <input id="exportDpi" type="number" min="72" max="1200" step="1" value="300">
+        <input id="exportDpi" type="number" min="72" max="1200" step="1" value="600">
       </label>
       <label class="export-field export-weight">
         <span data-i18n="lineWeight">Line weight</span>
-        <input id="exportWeight" type="range" min="1" max="4" step="0.25" value="2">
+        <input id="exportWeight" type="range" min="1" max="8" step="0.25" value="2">
         <output id="exportWeightOut">0.30 mm</output>
       </label>
     </div>
@@ -355,6 +364,10 @@ const I18N = {
     statesSub: 'Looking from fret 1 toward 12; the view plane is perpendicular to the strings.',
     statesFoot: 'Strings run left (1st) to right (6th); up = escape, down = trapped. The flattened pick is the edge-on face, rotated to stay perpendicular to the stroke.',
     exportTitle: 'Export image',
+    exportContent: 'Content',
+    contentTab: 'Tab + picks',
+    contentLeft: 'Left-hand map',
+    contentRight: 'Right-hand picks',
     preset: 'Preset',
     presetLabel: '50 × 30 mm (label)',
     presetA4: 'A4 portrait (210 × 297 mm)',
@@ -432,6 +445,10 @@ const I18N = {
     statesSub: '从 1 品往 12 品看；视平面与琴弦垂直。',
     statesFoot: '弦从左到右是 1→6；上方 escape、下方 trapped。压扁的拨片是侧面看到的拨片，旋转到与运动方向垂直。',
     exportTitle: '导出图片',
+    exportContent: '内容',
+    contentTab: 'Tab + 拨片',
+    contentLeft: '左手音位图',
+    contentRight: '右手拨弦',
     preset: '尺寸',
     presetLabel: '50 × 30 mm（便签）',
     presetA4: 'A4 竖版（210 × 297 mm）',
@@ -891,6 +908,139 @@ function renderTab(result) {
 }
 
 
+function leftMapInner(result, opts = {}) {
+  const P = opts.palette || PALETTE[theme];
+  const w = opts.weight || 1;
+  const ns = result.notes;
+  if (!ns.length) return { html: '', width: 0, height: 0 };
+
+  const STD = [0, 3, 5, 7, 9, 12, 15, 17, 19, 21, 24];
+  const frets = ns.map(n => n.fret);
+  const minF = Math.min(...frets), maxF = Math.max(...frets);
+  let lo = STD.filter(f => f <= minF).pop();
+  let hi = STD.find(f => f >= maxF);
+  if (lo === undefined) lo = 0;
+  if (hi === undefined) hi = 24;
+  if (hi - lo < 2) {
+    const next = STD.find(f => f > hi);
+    if (next !== undefined) hi = next;
+    else {
+      const prev = [...STD].reverse().find(f => f < lo);
+      if (prev !== undefined) lo = prev;
+    }
+  }
+  const nf = hi - lo + 1;
+  const markers = STD.filter(f => f >= lo && f <= hi);
+
+  const strings = ns.map(n => n.string);
+  let minS = Math.min(...strings), maxS = Math.max(...strings);
+  if (minS === maxS) {
+    if (maxS < 6) maxS += 1;
+    else if (minS > 1) minS -= 1;
+  }
+  const nS = maxS - minS + 1;
+
+  const left = 34, stepX = 32, top = 16, gap = 26, bottom = 26;
+  const width = left + nf * stepX + 12;
+  const height = top + (nS - 1) * gap + bottom;
+  const cellW = stepX * 0.64, cellH = gap * 0.62;
+
+  const p = [];
+  for (let s = minS; s <= maxS; s++) {
+    const y = top + (s - minS) * gap;
+    p.push(`<line x1="${left}" y1="${y}" x2="${width - 6}" y2="${y}" stroke="${P.stringLine}" stroke-width="${1 * w}"/>`);
+    p.push(`<text x="${left - 8}" y="${y + 3}" text-anchor="end" fill="${P.stringLabel}" font-size="9">${s}</text>`);
+  }
+  for (let f = lo; f <= hi; f++) {
+    const x = left + (f - lo) * stepX;
+    p.push(`<line x1="${x}" y1="${top}" x2="${x}" y2="${top + (nS - 1) * gap}" stroke="${P.guide}" stroke-width="${0.6 * w}"/>`);
+  }
+  for (const f of markers) {
+    const x = left + (f - lo) * stepX + stepX / 2;
+    p.push(`<text x="${x}" y="${height - 8}" text-anchor="middle" fill="${P.stringLabel}" font-size="9">${f}</text>`);
+  }
+  p.push(`<line x1="${left + nf * stepX}" y1="${top}" x2="${left + nf * stepX}" y2="${top + (nS - 1) * gap}" stroke="${P.guide}" stroke-width="${0.6 * w}"/>`);
+
+  const X = n => left + (n.fret - lo) * stepX + stepX / 2;
+  const Y = n => top + (n.string - minS) * gap;
+
+  // Sequence arrows go under the note markers.
+  for (let i = 1; i < ns.length; i++) {
+    const a = ns[i - 1], b = ns[i];
+    const x1 = X(a), y1 = Y(a), x2 = X(b), y2 = Y(b);
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const off = Math.max(cellW, cellH) * 0.55;
+    const sx = x1 + ux * off, sy = y1 + uy * off;
+    const ex = x2 - ux * (off + 1), ey = y2 - uy * (off + 1);
+    const color = b.hop ? P.hop : (a.stroke === b.stroke && a.string !== b.string ? P.sweep : P.stringLabel);
+    const dash = b.legato ? ' stroke-dasharray="3 3"' : '';
+    p.push(`<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${color}" stroke-width="${1.4 * w}"${dash}/>`);
+    const ah = 4.5, px = -uy, py = ux;
+    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.5).toFixed(1)} ${(ey - uy * ah + py * ah * 0.5).toFixed(1)} L${(ex - ux * ah - px * ah * 0.5).toFixed(1)} ${(ey - uy * ah - py * ah * 0.5).toFixed(1)} Z" fill="${color}"/>`);
+  }
+
+  // Note markers: a rounded box with a circle inside (never a solid black block).
+  for (const n of ns) {
+    const x = X(n), y = Y(n);
+    const color = n.legato ? P.legato : (n.zone === 'ABOVE' ? P.escape : P.trapped);
+    p.push(`<rect x="${(x - cellW / 2).toFixed(1)}" y="${(y - cellH / 2).toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="${(cellH * 0.28).toFixed(1)}" fill="${P.noteBg}" stroke="${color}" stroke-width="${1.5 * w}"/>`);
+    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(Math.min(cellW, cellH) * 0.24).toFixed(1)}" fill="${color}"/>`);
+  }
+
+  return { html: p.join(''), width, height };
+}
+
+function rightMapInner(result, opts = {}) {
+  const P = opts.palette || PALETTE[theme];
+  const w = opts.weight || 1;
+  const ns = result.notes;
+  if (!ns.length) return { html: '', width: 0, height: 0 };
+
+  const left = 34, stepX = 46, pickY = 28, glyphY = 56, top = 84, gap = 22, bottom = 16;
+  const width = left + ns.length * stepX + 12;
+  const height = top + 5 * gap + bottom;
+
+  const p = [];
+  for (let s = 1; s <= 6; s++) {
+    const y = top + (s - 1) * gap;
+    p.push(`<line x1="${left}" y1="${y}" x2="${width - 6}" y2="${y}" stroke="${P.stringLine}" stroke-width="${1 * w}"/>`);
+    p.push(`<text x="${left - 8}" y="${y + 3}" text-anchor="end" fill="${P.stringLabel}" font-size="9">${s}</text>`);
+  }
+
+  const X = i => left + i * stepX + stepX / 2;
+  const Y = n => top + (n.string - 1) * gap;
+
+  for (let i = 1; i < ns.length; i++) {
+    const a = ns[i - 1], b = ns[i];
+    const x1 = X(i - 1), y1 = Y(a), x2 = X(i), y2 = Y(b);
+    const dx = x2 - x1, dy = y2 - y1;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len;
+    const off = 8;
+    const sx = x1 + ux * off, sy = y1 + uy * off;
+    const ex = x2 - ux * off, ey = y2 - uy * off;
+    const color = b.hop ? P.hop : (a.stroke === b.stroke && a.string !== b.string ? P.sweep : P.stringLabel);
+    const dash = b.legato ? ' stroke-dasharray="3 3"' : '';
+    p.push(`<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${color}" stroke-width="${1.4 * w}"${dash}/>`);
+    const ah = 4.5, px = -uy, py = ux;
+    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.5).toFixed(1)} ${(ey - uy * ah + py * ah * 0.5).toFixed(1)} L${(ex - ux * ah - px * ah * 0.5).toFixed(1)} ${(ey - uy * ah - py * ah * 0.5).toFixed(1)} Z" fill="${color}"/>`);
+  }
+
+  ns.forEach((n, i) => {
+    const x = X(i), y = Y(n);
+    const color = n.legato ? P.legato : (n.zone === 'ABOVE' ? P.escape : P.trapped);
+    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.2" fill="${P.noteBg}" stroke="${color}" stroke-width="${1.3 * w}"/>`);
+    if (!n.legato) {
+      p.push(pickIcon(x, pickY, n.slant, 0.8, w, P));
+      p.push(strokeGlyph(x, glyphY, n.stroke, n.zone === 'ABOVE' ? P.escape : P.trapped, w));
+    }
+  });
+
+  return { html: p.join(''), width, height };
+}
+
 function renderSummary(result) {
   const el = $('summary');
   const hopObjs = result.notes.filter(o => o.hop);
@@ -1049,20 +1199,22 @@ function esc(s) {
 
 function exportOpts() {
   return {
+    content: $('exportContent').value || 'tab',
     wmm: clamp(+$('exportW').value || 50, 10, 1000),
     hmm: clamp(+$('exportH').value || 30, 10, 1000),
-    dpi: clamp(+$('exportDpi').value || 300, 72, 1200),
-    weight: clamp(+$('exportWeight').value || 2, 1, 4),
+    dpi: clamp(+$('exportDpi').value || 600, 72, 1200),
+    weight: clamp(+$('exportWeight').value || 2, 1, 8),
     mode: $('exportColor').value === 'bw' ? 'bw' : 'color',
   };
 }
 
 function renderExportSVG(result, opts) {
   const mode = opts.mode === 'bw' ? 'bw' : 'color';
-  const dpi = opts.dpi || 300;
+  const dpi = opts.dpi || 600;
   const wmm = opts.wmm || 50;
   const hmm = opts.hmm || 30;
   const weight = opts.weight || 2;
+  const content = opts.content || 'tab';
   const P = EXPORT_PALETTE[mode];
 
   let pxW = Math.max(1, Math.round(wmm / 25.4 * dpi));
@@ -1074,36 +1226,29 @@ function renderExportSVG(result, opts) {
     pxH = Math.max(1, Math.round(pxH * k));
   }
 
-  const dims = tabInner(result, { palette: P, weight: 1, compact: true });
+  const renderer = content === 'left' ? leftMapInner : content === 'right' ? rightMapInner : tabInner;
+  const dims = renderer(result, { palette: P, weight: 1, compact: true });
   if (!dims.width || !dims.height) return null;
 
   const effDpi = Math.min(pxW / (wmm / 25.4), pxH / (hmm / 25.4));
   const margin = Math.max(2, Math.round(Math.min(pxW, pxH) * 0.045));
-  const headPx = Math.max(9, Math.round(2.4 * effDpi / 25.4));
-  const headH = Math.round(headPx * 1.9);
   const availW = Math.max(1, pxW - 2 * margin);
-  const availH = Math.max(1, pxH - 2 * margin - headH);
+  const availH = Math.max(1, pxH - 2 * margin);
   const scale = Math.max(0.01, Math.min(availW / dims.width, availH / dims.height));
   const drawW = dims.width * scale;
   const drawH = dims.height * scale;
-  const blockH = headH + drawH;
-  const blockTop = margin + Math.max(0, (pxH - 2 * margin - blockH) / 2);
   const tx = (pxW - drawW) / 2;
-  const ty = blockTop + headH;
+  const ty = (pxH - drawH) / 2;
 
   const lineMM = 0.15 * weight;
   const stringPx = Math.max(1, lineMM * effDpi / 25.4);
   const unitWeight = Math.min(40, stringPx / scale);
 
-  const inner = tabInner(result, { palette: P, weight: unitWeight, compact: true });
-  const title = esc(t('shortTitle'));
-  const summary = esc(`${result.hops} ${t('expHop')} · ${result.slantChanges} ${t('expSlant')}`);
+  const inner = renderer(result, { palette: P, weight: unitWeight, compact: true });
 
   const p = [];
   p.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${pxH}" viewBox="0 0 ${pxW} ${pxH}" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">`);
   p.push(`<rect width="${pxW}" height="${pxH}" fill="#ffffff"/>`);
-  p.push(`<text x="${margin}" y="${blockTop + headPx}" fill="${P.stringLabel}" font-size="${headPx}" font-weight="700">${title}</text>`);
-  p.push(`<text x="${pxW - margin}" y="${blockTop + headPx}" text-anchor="end" fill="${P.stringLabel}" font-size="${Math.round(headPx * 0.78)}">${summary}</text>`);
   p.push(`<g transform="translate(${tx.toFixed(2)} ${ty.toFixed(2)}) scale(${scale.toFixed(4)})">${inner.html}</g>`);
   p.push('</svg>');
   return { svg: p.join(''), pxW, pxH, lineMM };
@@ -1268,6 +1413,7 @@ $('exportPreset').addEventListener('change', () => {
     updateExportPreview();
   });
 });
+$('exportContent').addEventListener('change', updateExportPreview);
 $('exportColor').addEventListener('change', updateExportPreview);
 $('exportDpi').addEventListener('change', updateExportPreview);
 $('exportWeight').addEventListener('input', updateExportPreview);
