@@ -75,7 +75,7 @@
   .muted{color:var(--muted)}
   .small{font-size:11px;text-transform:none;letter-spacing:0}
   .fb-scroll{overflow-x:auto;padding-bottom:6px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
-  .fb-grid{display:grid;grid-template-columns:54px repeat(16,30px);gap:3px;align-items:center;min-width:max-content}
+  .fb-grid{display:grid;grid-template-columns:54px repeat(25,30px);gap:3px;align-items:center;min-width:max-content}
   .fb-head{font-size:10px;text-align:center;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
   .fb-label{font-size:11px;color:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;white-space:nowrap}
   .fb-cell{appearance:none;width:30px;height:26px;border:1px solid var(--cell-border);background:var(--cell-bg);
@@ -141,7 +141,7 @@
     .top-controls{width:100%;justify-content:flex-end}
     main{padding:10px 12px;gap:12px}
     .panel{padding:13px;border-radius:12px}
-    .fb-grid{grid-template-columns:46px repeat(16,32px);gap:2px}
+    .fb-grid{grid-template-columns:46px repeat(25,32px);gap:2px}
     .fb-cell{width:32px;height:28px}
     .fb-label{font-size:10px}
     #sequence li{padding:5px 5px 5px 7px}
@@ -155,7 +155,7 @@
     .legend{font-size:11px;gap:7px 12px}
   }
   @media (max-width:380px){
-    .fb-grid{grid-template-columns:42px repeat(16,30px)}
+    .fb-grid{grid-template-columns:42px repeat(25,30px)}
     .fb-cell{width:30px;height:26px}
     .stat span{font-size:9px}
   }
@@ -177,8 +177,8 @@
   .export-field select,.export-field input[type=number]{background:var(--chip-bg);border:1px solid var(--line);
     color:var(--text);border-radius:7px;padding:7px 8px;font-size:13px;min-width:0;width:100%}
   .export-field input[type=range]{width:100%;accent-color:var(--accent)}
-  .export-weight{grid-column:1 / -1}
-  .export-weight output{font-family:ui-monospace,monospace;font-size:12px;color:var(--text)}
+  .export-tuning{grid-column:1 / -1;display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+  .export-field output{font-family:ui-monospace,monospace;font-size:12px;color:var(--text)}
   .export-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px}
   #exportBtn{appearance:none;background:#2563eb;border:1px solid transparent;color:#fff;border-radius:8px;
     padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer}
@@ -300,11 +300,18 @@
         <span data-i18n="dpiLabel">DPI</span>
         <input id="exportDpi" type="number" min="72" max="1200" step="1" value="600">
       </label>
-      <label class="export-field export-weight">
-        <span data-i18n="lineWeight">Line weight</span>
-        <input id="exportWeight" type="range" min="1" max="8" step="0.25" value="2">
-        <output id="exportWeightOut">0.30 mm</output>
-      </label>
+      <div class="export-tuning">
+        <label class="export-field">
+          <span data-i18n="lineWeight">Line weight</span>
+          <input id="exportWeight" type="range" min="1" max="8" step="0.25" value="2">
+          <output id="exportWeightOut">0.30 mm</output>
+        </label>
+        <label class="export-field">
+          <span data-i18n="arrowSize">Arrow tip</span>
+          <input id="exportArrow" type="range" min="0.5" max="3" step="0.25" value="2">
+          <output id="exportArrowOut">2.00×</output>
+        </label>
+      </div>
     </div>
     <div class="export-actions">
       <button id="exportBtn" data-i18n="exportPng">Export PNG</button>
@@ -380,6 +387,7 @@ const I18N = {
     bwInk: 'Black & white',
     dpiLabel: 'DPI',
     lineWeight: 'Line weight',
+    arrowSize: 'Arrow tip',
     exportPng: 'Export PNG',
     exportHint: 'Preview is scaled; the PNG uses the selected DPI.',
     exporting: 'Exporting…',
@@ -461,6 +469,7 @@ const I18N = {
     bwInk: '黑白',
     dpiLabel: 'DPI',
     lineWeight: '线宽',
+    arrowSize: '箭头大小',
     exportPng: '导出 PNG',
     exportHint: '预览会缩放；PNG 按所选 DPI 输出。',
     exporting: '正在导出…',
@@ -730,7 +739,7 @@ let lastResult = null;
 const $ = id => document.getElementById(id);
 
 function buildFretboard() {
-  const FRETS = 15;
+  const FRETS = 24;
   const el = $('fretboard');
   let html = '<div class="fb-grid">';
   html += '<div class="fb-head"></div>';
@@ -977,8 +986,8 @@ function leftMapInner(result, opts = {}) {
     const color = b.hop ? P.hop : (a.stroke === b.stroke && a.string !== b.string ? P.sweep : P.stringLabel);
     const dash = b.legato ? ' stroke-dasharray="3 3"' : '';
     p.push(`<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${color}" stroke-width="${1.4 * w}"${dash}/>`);
-    const ah = 4.5, px = -uy, py = ux;
-    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.5).toFixed(1)} ${(ey - uy * ah + py * ah * 0.5).toFixed(1)} L${(ex - ux * ah - px * ah * 0.5).toFixed(1)} ${(ey - uy * ah - py * ah * 0.5).toFixed(1)} Z" fill="${color}"/>`);
+    const ah = 4.5 * (opts.arrow || 2), px = -uy, py = ux;
+    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.6).toFixed(1)} ${(ey - uy * ah + py * ah * 0.6).toFixed(1)} L${(ex - ux * ah - px * ah * 0.6).toFixed(1)} ${(ey - uy * ah - py * ah * 0.6).toFixed(1)} Z" fill="${color}"/>`);
   }
 
   // Note markers: a rounded box with a circle inside (never a solid black block).
@@ -986,7 +995,7 @@ function leftMapInner(result, opts = {}) {
     const x = X(n), y = Y(n);
     const color = n.legato ? P.legato : (n.zone === 'ABOVE' ? P.escape : P.trapped);
     p.push(`<rect x="${(x - cellW / 2).toFixed(1)}" y="${(y - cellH / 2).toFixed(1)}" width="${cellW.toFixed(1)}" height="${cellH.toFixed(1)}" rx="${(cellH * 0.28).toFixed(1)}" fill="${P.noteBg}" stroke="${color}" stroke-width="${1.5 * w}"/>`);
-    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(Math.min(cellW, cellH) * 0.24).toFixed(1)}" fill="${color}"/>`);
+    p.push(`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(Math.min(cellW, cellH) * 0.26).toFixed(1)}" fill="none" stroke="${color}" stroke-width="${1.4 * w}"/>`);
   }
 
   return { html: p.join(''), width, height };
@@ -1024,8 +1033,8 @@ function rightMapInner(result, opts = {}) {
     const color = b.hop ? P.hop : (a.stroke === b.stroke && a.string !== b.string ? P.sweep : P.stringLabel);
     const dash = b.legato ? ' stroke-dasharray="3 3"' : '';
     p.push(`<line x1="${sx.toFixed(1)}" y1="${sy.toFixed(1)}" x2="${ex.toFixed(1)}" y2="${ey.toFixed(1)}" stroke="${color}" stroke-width="${1.4 * w}"${dash}/>`);
-    const ah = 4.5, px = -uy, py = ux;
-    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.5).toFixed(1)} ${(ey - uy * ah + py * ah * 0.5).toFixed(1)} L${(ex - ux * ah - px * ah * 0.5).toFixed(1)} ${(ey - uy * ah - py * ah * 0.5).toFixed(1)} Z" fill="${color}"/>`);
+    const ah = 4.5 * (opts.arrow || 2), px = -uy, py = ux;
+    p.push(`<path d="M${ex.toFixed(1)} ${ey.toFixed(1)} L${(ex - ux * ah + px * ah * 0.6).toFixed(1)} ${(ey - uy * ah + py * ah * 0.6).toFixed(1)} L${(ex - ux * ah - px * ah * 0.6).toFixed(1)} ${(ey - uy * ah - py * ah * 0.6).toFixed(1)} Z" fill="${color}"/>`);
   }
 
   ns.forEach((n, i) => {
@@ -1204,6 +1213,7 @@ function exportOpts() {
     hmm: clamp(+$('exportH').value || 30, 10, 1000),
     dpi: clamp(+$('exportDpi').value || 600, 72, 1200),
     weight: clamp(+$('exportWeight').value || 2, 1, 8),
+    arrow: clamp(+$('exportArrow').value || 2, 0.5, 3),
     mode: $('exportColor').value === 'bw' ? 'bw' : 'color',
   };
 }
@@ -1227,7 +1237,7 @@ function renderExportSVG(result, opts) {
   }
 
   const renderer = content === 'left' ? leftMapInner : content === 'right' ? rightMapInner : tabInner;
-  const dims = renderer(result, { palette: P, weight: 1, compact: true });
+  const dims = renderer(result, { palette: P, weight: 1, compact: true, arrow: opts.arrow });
   if (!dims.width || !dims.height) return null;
 
   const effDpi = Math.min(pxW / (wmm / 25.4), pxH / (hmm / 25.4));
@@ -1244,7 +1254,7 @@ function renderExportSVG(result, opts) {
   const stringPx = Math.max(1, lineMM * effDpi / 25.4);
   const unitWeight = Math.min(40, stringPx / scale);
 
-  const inner = renderer(result, { palette: P, weight: unitWeight, compact: true });
+  const inner = renderer(result, { palette: P, weight: unitWeight, compact: true, arrow: opts.arrow });
 
   const p = [];
   p.push(`<svg xmlns="http://www.w3.org/2000/svg" width="${pxW}" height="${pxH}" viewBox="0 0 ${pxW} ${pxH}" style="font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace">`);
@@ -1259,6 +1269,8 @@ function updateExportPreview() {
   const status = $('exportStatus');
   const weightOut = $('exportWeightOut');
   if (weightOut) weightOut.textContent = (0.15 * (+$('exportWeight').value)).toFixed(2) + ' mm';
+  const arrowOut = $('exportArrowOut');
+  if (arrowOut) arrowOut.textContent = (+$('exportArrow').value).toFixed(2) + '×';
   if (!lastResult || !lastResult.notes.length) {
     box.innerHTML = `<p class="muted small" style="padding:12px">${t('addNotesPlan')}</p>`;
     status.textContent = '';
@@ -1417,6 +1429,7 @@ $('exportContent').addEventListener('change', updateExportPreview);
 $('exportColor').addEventListener('change', updateExportPreview);
 $('exportDpi').addEventListener('change', updateExportPreview);
 $('exportWeight').addEventListener('input', updateExportPreview);
+$('exportArrow').addEventListener('input', updateExportPreview);
 $('exportBtn').addEventListener('click', exportPNG);
 
 let resizeTimer = null;
